@@ -1,0 +1,254 @@
+diff --git a/engines/glk/module.mk b/engines/glk/module.mk
+index 03cf17c3..fbe51d26 100644
+--- a/engines/glk/module.mk
++++ b/engines/glk/module.mk
+@@ -263,6 +263,7 @@ MODULE_OBJS := \
+ 	tads/os_banners.o \
+ 	tads/os_buffer.o \
+ 	tads/os_glk.o \
++	tads/os_tads3.o \
+ 	tads/os_frob_tads.o \
+ 	tads/os_parse.o \
+ 	tads/tads.o \
+diff --git a/engines/glk/tads/os_frob_tads.cpp b/engines/glk/tads/os_frob_tads.cpp
+index 6265e743..5c0bb717 100644
+--- a/engines/glk/tads/os_frob_tads.cpp
++++ b/engines/glk/tads/os_frob_tads.cpp
+@@ -40,7 +40,7 @@ static osfildef *openForWriting(const char *fname) {
+ }
+ 
+ int osfacc(const char *fname) {
+-	return Common::File::exists(fname) ? 1 : 0;
++	return Common::File::exists(fname) ? 0 : -1;
+ }
+ 
+ osfildef *osfoprt(const char *fname, os_filetype_t typ) {
+diff --git a/engines/glk/tads/os_tads3.cpp b/engines/glk/tads/os_tads3.cpp
+new file mode 100644
+index 00000000..706c3431
+--- /dev/null
++++ b/engines/glk/tads/os_tads3.cpp
+@@ -0,0 +1,198 @@
++/* ScummVM - Graphic Adventure Engine
++ *
++ * ScummVM is the legal property of its developers, whose names
++ * are too numerous to list here. Please refer to the COPYRIGHT
++ * file distributed with this source distribution.
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++/* TADS 3 OS-layer hooks that the TADS 2 port did not need yet. */
++
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include "common/file.h"
++#include "common/fs.h"
++#include "common/system.h"
++#include "glk/tads/os_glk.h"
++#include "glk/tads/tads.h"
++
++namespace Glk {
++namespace TADS {
++
++static Common::FSList g_dirList;
++static Common::FSNode *g_dirHandle = nullptr;
++static int g_dirIndex = 0;
++static char g_saveExt[32];
++
++int os_file_stat(const char *fname, int follow_links, os_file_stat_t *s) {
++	Common::FSNode node((Common::Path(fname)));
++	if (!node.exists())
++		return false;
++	s->sizelo = 0;
++	s->sizehi = 0;
++	s->cre_time = 0;
++	s->mod_time = 0;
++	s->acc_time = 0;
++	s->mode = node.isDirectory() ? OSFMODE_DIR : OSFMODE_FILE;
++	s->attrs = OSFATTR_READ;
++	if (!node.isDirectory()) {
++		Common::SeekableReadStream *rs = node.createReadStream();
++		if (rs) {
++			uint64 sz = rs->size();
++			s->sizelo = (uint32)(sz & 0xFFFFFFFF);
++			s->sizehi = (uint32)(sz >> 32);
++			delete rs;
++		}
++	}
++	return true;
++}
++
++int osfmode(const char *fname, int follow_links, unsigned long *mode,
++		unsigned long *attr) {
++	os_file_stat_t st;
++	if (!os_file_stat(fname, follow_links, &st))
++		return false;
++	if (mode)
++		*mode = st.mode;
++	if (attr)
++		*attr = st.attrs;
++	return true;
++}
++
++int os_open_dir(const char *dirname, osdirhdl_t *handle) {
++	Common::FSNode node((Common::Path(dirname && *dirname ? dirname : ".")));
++	if (!node.isDirectory())
++		return false;
++	g_dirList.clear();
++	if (!node.getChildren(g_dirList, Common::FSNode::kListAll, true))
++		return false;
++	g_dirHandle = new Common::FSNode(node);
++	g_dirIndex = 0;
++	*handle = g_dirHandle;
++	return true;
++}
++
++int os_read_dir(osdirhdl_t handle, char *fname, size_t fname_size) {
++	if (!handle || handle != g_dirHandle || g_dirIndex >= (int)g_dirList.size())
++		return false;
++	Common::String n = g_dirList[g_dirIndex++].getName();
++	Common::strlcpy(fname, n.c_str(), fname_size);
++	return true;
++}
++
++void os_close_dir(osdirhdl_t handle) {
++	if (handle && handle == g_dirHandle) {
++		delete g_dirHandle;
++		g_dirHandle = nullptr;
++		g_dirList.clear();
++		g_dirIndex = 0;
++	}
++}
++
++os_specfile_t os_is_special_file(const char *fname) {
++	if (!fname)
++		return OS_SPECFILE_NONE;
++	if (!strcmp(fname, ".") || !strcmp(fname, "./"))
++		return OS_SPECFILE_SELF;
++	if (!strcmp(fname, "..") || !strcmp(fname, "../"))
++		return OS_SPECFILE_PARENT;
++	return OS_SPECFILE_NONE;
++}
++
++int os_resolve_symlink(const char *fname, char *target, size_t target_size) {
++	(void)fname; (void)target; (void)target_size;
++	return false;
++}
++
++size_t os_get_root_dirs(char *buf, size_t buflen) {
++	static const char ret[] = { '/', 0, 0 };
++	if (buf && buflen >= sizeof(ret))
++		memcpy(buf, ret, sizeof(ret));
++	return sizeof(ret);
++}
++
++void os_get_special_path(char *buf, size_t buflen, const char *argv0, int id) {
++	(void)argv0; (void)id;
++	if (buf && buflen)
++		buf[0] = '\0';
++}
++
++int os_get_exe_filename(char *buf, size_t buflen, const char *argv0) {
++	(void)buf; (void)buflen; (void)argv0;
++	return false;
++}
++
++void os_get_charmap(char *mapname, int charmap_id) {
++	if (charmap_id == OS_CHARMAP_DISPLAY ||
++	    charmap_id == OS_CHARMAP_FILECONTENTS)
++		Common::strcpy_s(mapname, 32, "utf-8");
++	else
++		Common::strcpy_s(mapname, 32, "asc7dflt");
++}
++
++void os_set_save_ext(const char *ext) {
++	Common::strlcpy(g_saveExt, ext ? ext : "", sizeof(g_saveExt));
++}
++
++const char *os_get_save_ext() {
++	return g_saveExt[0] ? g_saveExt : nullptr;
++}
++
++void os_gen_rand_bytes(unsigned char *buf, size_t len) {
++	for (size_t i = 0; i < len; i++)
++		buf[i] = (unsigned char)g_vm->getRandomNumber(255);
++}
++
++void os_time_ns(os_time_t *seconds, long *nanoseconds) {
++	TimeDate td;
++	g_system->getTimeAndDate(td);
++	// days since 1970-01-01 from civil date
++	int y = td.tm_year + 1900, m = td.tm_mon + 1, d = td.tm_mday;
++	y -= m <= 2;
++	const int era = (y >= 0 ? y : y - 399) / 400;
++	const unsigned yoe = (unsigned)(y - era * 400);
++	const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
++	const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++	int64 days = (int64)era * 146097 + (int64)doe - 719468;
++	*seconds = days * 86400 + td.tm_hour * 3600 + td.tm_min * 60 + td.tm_sec;
++	*nanoseconds = (long)((g_system->getMillis() % 1000) * 1000000);
++}
++
++void os_update_display() {
++	if (g_vm && g_vm->_screen)
++		g_vm->_screen->update();
++}
++
++void os_cvt_dir_url(char *result_buf, size_t result_buf_size, const char *src_path) {
++	Common::strlcpy(result_buf, src_path ? src_path : "", result_buf_size);
++}
++
++void os_cvt_url_dir(char *result_buf, size_t result_buf_size, const char *src_url) {
++	Common::strlcpy(result_buf, src_url ? src_url : "", result_buf_size);
++}
++
++int os_get_zoneinfo_key(char *buf, size_t buflen) {
++	(void)buf; (void)buflen;
++	return false;
++}
++
++int os_get_timezone_info(os_tzinfo_t *info) {
++	(void)info;
++	return false;
++}
++
++} // End of namespace TADS
++} // End of namespace Glk
+diff --git a/engines/glk/tads/tads3/tads3.cpp b/engines/glk/tads/tads3/tads3.cpp
+index 14f7712d..1a99ddb2 100644
+--- a/engines/glk/tads/tads3/tads3.cpp
++++ b/engines/glk/tads/tads3/tads3.cpp
+@@ -21,6 +21,8 @@
+ 
+ #include "glk/tads/tads3/tads3.h"
+ 
++extern "C" int gruevm_tads3_run(const char *filename);
++
+ namespace Glk {
+ namespace TADS {
+ namespace TADS3 {
+@@ -29,9 +31,9 @@ TADS3::TADS3(OSystem *syst, const GlkGameDescription &gameDesc) : TADS(syst, gam
+ }
+ 
+ void TADS3::runGame() {
+-	// TODO
++	gruevm_tads3_run(getFilename().c_str());
+ }
+ 
+-} // End of namespace TADS2
++} // End of namespace TADS3
+ } // End of namespace TADS
+ } // End of namespace Glk

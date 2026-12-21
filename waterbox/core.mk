@@ -30,7 +30,7 @@ $(B)/core/data.o: data.S $(DATA_ZIP) $(B)/core/flags
 
 # ScummVM's objects and libraries, and the core's C++, as scummvm-objs.mk
 # listed them (read when the link runs: they exist only after ScummVM's make)
-SVM_LINK = $$(sed 's\#^\#$(SVM)/\#' $(SVM)/core-objs.txt) -Wl,--start-group $$(sed 's\#^\#$(SVM)/\#' $(SVM)/objs.txt) -Wl,--end-group $$(cat $(SVM)/libs.txt)
+SVM_LINK = $$(sed 's\#^\#$(SVM)/\#' $(SVM)/core-objs.txt) -Wl,--start-group $$(sed 's\#^\#$(SVM)/\#' $(SVM)/objs.txt) $(TADS3_OBJS) -Wl,--end-group $$(cat $(SVM)/libs.txt)
 
 .PHONY: all clean deps scummvm
 clean:

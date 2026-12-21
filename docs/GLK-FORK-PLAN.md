@@ -3,8 +3,8 @@
 Status: work started 2026-12-21. The fork is named **GrueVM**, with a
 distinct core/package identity from upstream ScummVM. This replaces the
 earlier all-engine fork plan. Milestone 1 (Glk-only build, package identity,
-release gating, trimmed backend/deps/settings, Glk gate) is in the working
-tree; the TADS 3 milestone remains open.
+release gating, trimmed backend/deps/settings, Glk gate) and milestone 2
+(TADS 2 repair, TADS 3 runtime, four-game gate) are complete and tested.
 
 ## Goal
 
@@ -44,13 +44,14 @@ The 16 Glk sub-engines under `extern/scummvm/engines/glk/` are:
 ADRIFT, AdvSys, AGT, Alan 2, Alan 3, Archetype, Comprehend, Glulx, Hugo,
 JACL, Level 9, Magnetic Scrolls, Quest, Scott Adams, TADS and Z-code.
 
-The upstream limits remain:
+The upstream limits at the fork point were:
 
 - TADS 2 is implemented (`engines/glk/tads/tads2/`), but release builds
-  currently omit it through `#ifndef RELEASE_BUILD` guards.
-- TADS 3 is only a stub: `engines/glk/tads/tads3/tads3.cpp` has an empty
+  omitted it through `#ifndef RELEASE_BUILD` guards (fixed by patch 0002;
+  its empty runtime stubs are fixed by patch 0003).
+- TADS 3 was only a stub: `engines/glk/tads/tads3/tads3.cpp` had an empty
   `runGame()` with `// TODO`. The owner chose to implement TADS 3 rather
-  than refuse it.
+  than refuse it; `thirdparty/tads3/` and patch 0004 now run it.
 - TADS `readSaveData` / `writeGameData` in `engines/glk/tads/tads.cpp` are
   TODOs. Chimera's savestates copy full guest memory, so they may still work,
   but in-engine save data needs testing.
@@ -104,6 +105,13 @@ and licence files, and make the port-specific changes in a clean adapter:
 TADS 3 is a large integration, not a small patch; keep it a distinct
 milestone in `docs/PLAN.md` and do not publish GrueVM as having TADS 3
 support until that milestone's gate passes.
+
+Outcome (2026-12-21): implemented with Gargoyle's runner under
+`thirdparty/tads3/` and `patches/0004-tads3-runtime.patch`, bridged to
+ScummVM's Glk/OS layer by `waterbox/tads3_bridge.cpp` and
+`engines/glk/tads/os_tads3.cpp`. The gate starts both Ditch Day Drifter
+(TADS 2) and The Quest of the Golden Banana (TADS 3), types into them and
+compares native and sandbox; see the milestone 2 entry in `docs/PLAN.md`.
 
 ## Required Glk release fixes (still in scope)
 
@@ -360,9 +368,8 @@ Also check:
 
 - Update `README.md` to say this is a Glk-only ScummVM core (not a
   general ScummVM replacement if a distinct identity is chosen), list the
-  retained sub-engines and known limits (TADS 3 stub, US keyboard,
-  possible in-game save dialog limits), and remove all non-Glk engine and
-  MT-32/3D claims.
+  retained sub-engines and known limits (US keyboard, possible in-game
+  save dialog limits), and remove all non-Glk engine and MT-32/3D claims.
 - Update `docs/PLAN.md` with dated entries for the fork, measurements and
   each correction; update `docs/BUILDING.md` for fewer dependencies,
   no Mesa, no test package, new test fetches and commands. Update
@@ -383,13 +390,13 @@ The fork is done when:
 
 1. `configure` output and `config.mk` show only `glk` (and its 16
    sub-engines); no other ScummVM engine or detection objects are linked.
-2. The release package starts Z-code, Glulx and TADS 2 test games with no
-   modal warning; TADS 3 is refused clearly or is explicitly out of scope.
+2. The release package starts Z-code, Glulx, TADS 2 and TADS 3 test games
+   with no modal warning.
 3. Native and sandbox runs are identical for the Glk sample movies,
    including typed input, timers, savestates, turbo seek and (if
    implemented) save data.
-4. TADS 2 and the Glk release-gating patches are covered by tests that
-   failed before the patch.
+4. TADS 2, TADS 3 and the Glk release-gating patches are covered by
+   tests that failed before the patch.
 5. `fonts.dat` and the retained libraries are present; no Mesa/OpenGL,
    MT-32 ROM requirement, testbed/playground3d, or unused library/setting
    remains in the package.

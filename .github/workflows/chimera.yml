@@ -6,7 +6,8 @@ name: GrueVM (Glk-only ScummVM) core
 #
 # Everything runs on games anyone may have: freely redistributable
 # interactive-fiction games fetched by tests/fetch-interactive-fiction.sh
-# (Advent for Z-code and Glulxercise for Glulx; none is kept in the
+# (Advent for Z-code, Glulxercise for Glulx, Ditch Day Drifter for TADS 2
+# and The Quest of the Golden Banana for TADS 3; none is kept in the
 # repository). The native reference and the sandbox are compared, the one
 # package is built, Chimera's headless runner and window play a Glk project,
 # and the package passes Chimera's own package checks.
@@ -102,6 +103,7 @@ jobs:
           [ "$rc" -eq 0 ]
           for t in glk:zcode glk:input:zcode glk:rerecord glk:session glk:turbo glk:time glk:clock \
                    glk:glulx glk:input:glulx glk:warning \
+                   glk:tads2 glk:input:tads2 glk:tads3 glk:input:tads3 \
                    refusal:no-game refusal:not-zip refusal:unknown refusal:method \
                    texts:keys texts:names; do
             grep -q "^PASS $t:" gate.out || { echo "$t did not pass"; exit 1; }

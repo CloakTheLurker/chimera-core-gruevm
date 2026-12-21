@@ -28,6 +28,7 @@ $(PATCH_STAMP): $(wildcard $(ROOT)/patches/*.patch) apply-patches.sh
 
 include deps.mk
 include scummvm.mk
+include tads3.mk
 include core.mk
 
 all: deps scummvm

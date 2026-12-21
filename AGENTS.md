@@ -12,7 +12,14 @@ this repository's `docs/GLK-FORK-PLAN.md` and `docs/PLAN.md` first.
   anything else into it. `patches/0001` is the Chimera launcher hook;
   `patches/0002` keeps the Glk sub-engines in release builds, fixes the TADS
   engine assignment and logs unsupported/testing Glk games instead of
-  showing a modal.
+  showing a modal; `patches/0003` supplies the TADS 2 runtime's built-in
+  function and vocabulary setup; `patches/0004` wires TADS 3 to the vendored
+  runtime, adds its OS hooks and fixes `osfacc`'s return convention.
+- `thirdparty/tads3/` - Gargoyle's TADS 2/3 runner source (GPL-2.0-or-later
+  by permission of the TADS author), with `COPYING.Gargoyle`,
+  `LICENSE.TXT` and the `charmap/` data, vendored for TADS 3.
+  `waterbox/tads3.mk`, `tads3_bridge.cpp` and `tads3_compat.h` compile it
+  and bridge it to ScummVM; keep its licence files with it.
 - `waterbox/scummvm.mk` - configures ScummVM with
   `--disable-all-engines --enable-engine=glk --disable-detection-full`, no
   OpenGL, release mode and only the retained libraries, and asserts the Glk
@@ -32,7 +39,8 @@ this repository's `docs/GLK-FORK-PLAN.md` and `docs/PLAN.md` first.
 - `waterbox/build-package.sh` makes the one package,
   `build/package/gruevm.chimeraCore`.
 - `tests/fetch-interactive-fiction.sh` downloads the redistributable test
-  games (Advent for Z-code, Glulxercise for Glulx) into a folder.
+  games (Advent for Z-code, Glulxercise for Glulx, Ditch Day Drifter for
+  TADS 2 and The Quest of the Golden Banana for TADS 3) into a folder.
 - `tests/` - `run-gate.sh` (native vs sandbox, savestates, turbo, time,
   refusals, texts), `run-frontend.sh` (Chimera headless / window),
   `check-release.sh` (package checks), `check-names.py`,
@@ -61,8 +69,10 @@ There is no test package: the release package is what the tests play.
   backend the same way in both builds.
 - Glk must stay in every build. `scummvm.mk` asserts its engine, data
   (`fonts.dat`) and dependencies; do not weaken those checks.
-- TADS 3 is an open milestone (owner decision): implement it, do not refuse
-  it permanently. TADS 2 is being repaired; see `docs/GLK-FORK-PLAN.md`.
+- TADS 2 and TADS 3 must stay runnable: `patches/0003`/`0004` and
+  `thirdparty/tads3` implement them (owner decision); do not turn TADS 3
+  into a refusal or drop the vendored runtime's licence files. See
+  `docs/GLK-FORK-PLAN.md`.
 - Unsupported/testing Glk games are accepted with a log warning, never with
   a blocking modal dialog during Init.
 - Keep libmad/MP3 and all 26 translations (owner decisions).

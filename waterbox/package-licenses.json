@@ -2,7 +2,7 @@
   "package": "gruevm",
   "effectiveTerms": "GPL-3.0-or-later",
   "commercialUse": "allowed",
-  "note": "The built core combines this repository's code (MIT): the backend, the exports and the build in waterbox/; the patches in patches/ (GPL-3.0-or-later, as ScummVM); ScummVM (GPL-3.0-or-later, with parts under the other free licences ScummVM lists in its LICENSES folder), compiled from the submodule extern/scummvm with the patches applied, together with ScummVM's data files for the Glk engine, fonts, GUI themes and translations; the libraries GrueVM is built with (zlib, libpng, libjpeg-turbo, FreeType, FriBidi and libmad), each compiled from its own release tarball (pinned by SHA-256 in waterbox/deps.lock) and under its own licence. The whole is distributed under the GPL-3.0-or-later. The package carries no game: the user opens their own, as a zip of its folder. The corresponding source of each part is linked below by exact commit.",
+  "note": "The built core combines this repository's code (MIT): the backend, the exports and the build in waterbox/; the patches in patches/ (GPL-3.0-or-later, as ScummVM); ScummVM (GPL-3.0-or-later, with parts under the other free licences ScummVM lists in its LICENSES folder), compiled from the submodule extern/scummvm with the patches applied, together with ScummVM's data files for the Glk engine, fonts, GUI themes and translations; the libraries GrueVM is built with (zlib, libpng, libjpeg-turbo, FreeType, FriBidi and libmad), each compiled from its own release tarball (pinned by SHA-256 in waterbox/deps.lock) and under its own licence; and the vendored Gargoyle TADS 2/3 runner (thirdparty/tads3, GPL-2.0-or-later by permission of the TADS author, with the upstream TADS 3 source licence kept beside it). The whole is distributed under the GPL-3.0-or-later. The package carries no game: the user opens their own, as a zip of its folder. The corresponding source of each part is linked below by exact commit.",
   "components": [
     {
       "name": "chimera-core-gruevm (the backend, the exports and the build)",
@@ -195,6 +195,22 @@
       "version": "0.16.5",
       "file": "waterbox/licenses/libmad-COPYRIGHT",
       "sourceUrl": "https://codeberg.org/tenacityteam/libmad/releases/download/0.16.5/libmad-0.16.5.tar.gz"
+    },
+    {
+      "name": "Gargoyle TADS runner (vendored TADS 2/3 runtime)",
+      "license": "GPL-2.0-or-later",
+      "url": "https://github.com/garglk/garglk",
+      "commit": "5dae68538b4d6661c04e93d6f54e9ebf706fcd35",
+      "file": "thirdparty/tads3/COPYING.Gargoyle",
+      "sourceUrl": "https://github.com/garglk/garglk/archive/{commit}.tar.gz"
+    },
+    {
+      "name": "TADS 3 runtime: upstream source licence",
+      "license": "TADS-Freeware",
+      "url": "https://github.com/garglk/garglk",
+      "commit": "5dae68538b4d6661c04e93d6f54e9ebf706fcd35",
+      "file": "thirdparty/tads3/LICENSE.TXT",
+      "sourceUrl": "https://github.com/garglk/garglk/archive/{commit}.tar.gz"
     }
   ]
 }

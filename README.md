@@ -10,7 +10,7 @@ It produces `gruevm.chimeraCore` for Chimera's `cores` folder.
 GrueVM has its own core name and system id (`GrueVM`) so it can coexist with
 the general ScummVM core.
 
-## Status (2026-12-21, first milestone)
+## Status (2026-12-21, second milestone)
 
 - Based on ToolAssisted-run/chimera-core-scummvm at `854eb283` and ScummVM
   at `a60993f5` (2026-11-03).
@@ -18,15 +18,21 @@ the general ScummVM core.
   Alan 2, Alan 3, Archetype, Comprehend, Glulx, Hugo, JACL, Level 9,
   Magnetic Scrolls, Quest, Scott Adams, TADS and Z-code. Other engines and
   non-Glk detection tables are not linked.
-- Z-code and Glulx games start and accept typed input in native and
-  sandboxed builds; the first Glk-only gate passes (16 checks, including
-  savestates, turbo, virtual time and clock start).
+- Z-code, Glulx, TADS 2 and TADS 3 games start and accept typed input in
+  native and sandboxed builds; the Glk gate passes 20 checks, including
+  savestates, turbo, virtual time, clock start and the TADS runs.
+- TADS 2 is repaired by `patches/0003-tads2-runtime-setup.patch` (the
+  runtime's built-in function table and vocabulary setup, ported from
+  Gargoyle) and runs Ditch Day Drifter. TADS 3 is a real runtime: the
+  Gargoyle TADS 2/3 runner is vendored under `thirdparty/tads3/` with its
+  licence files, compiled by `waterbox/tads3.mk` and bridged to ScummVM's
+  Glk and OS layer by `waterbox/tads3_bridge.cpp`,
+  `waterbox/tads3_compat.h` and `patches/0004-tads3-runtime.patch`; it
+  runs The Quest of the Golden Banana.
 - TADS 2 release gating is opened and testing/unsupported Glk games are
-  allowed with a log warning instead of a modal dialog. TADS 2 is still
-  being made playable and **TADS 3 implementation is the next milestone**:
-  until it lands, `.t3` games are not supported.
-- The published package is about 54 MB (the previous all-engine core was
-  about 121 MB); `core.wbx` is about 90 MB. Mesa, OpenGL, the MT-32/AdLib
+  allowed with a log warning instead of a modal dialog.
+- The published package is about 55 MB (the previous all-engine core was
+  about 121 MB); `core.wbx` is about 93 MB. Mesa, OpenGL, the MT-32/AdLib
   settings and firmware, and the non-Glk libraries are gone.
 - Kept by decision: Glk MP3 sound through libmad, all 26 language tables,
   and FriBidi. The core has no user settings yet; the Glk screen and
@@ -60,5 +66,7 @@ fork plan and decisions.
 This repository's own code is MIT; the patches to ScummVM are
 GPL-3.0-or-later, as ScummVM is. The built core is distributed under the
 GPL-3.0-or-later. It uses zlib, libpng, libjpeg-turbo, FreeType, FriBidi and
-libmad, each under its own licence; every licence text travels with the
-package. See [LICENSE](LICENSE).
+libmad, each under its own licence, and vendors Gargoyle's TADS 2/3 runner
+under `thirdparty/tads3/` (GPL-2.0-or-later by permission of the TADS
+author, with the upstream TADS 3 source licence kept beside it). Every
+licence text travels with the package. See [LICENSE](LICENSE).

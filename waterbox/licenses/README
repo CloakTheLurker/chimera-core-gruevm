@@ -13,3 +13,7 @@ carries them and the package does (package-licenses.json names each one):
   fribidi-COPYING             FriBidi 1.0.18 (LGPL-2.1-or-later)
   libmad-COPYING              libmad 0.16.5 (GPL-2.0-or-later)
   libmad-COPYRIGHT            libmad 0.16.5: its copyright notice
+
+GrueVM also vendors Gargoyle's TADS 2/3 runner under thirdparty/tads3/;
+its licence files are there, beside the runtime sources
+(COPYING.Gargoyle and LICENSE.TXT), and package-licenses.json names them.

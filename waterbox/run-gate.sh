@@ -3,8 +3,9 @@
 # sandbox (core.wbx through run-wbx) are the same machine.
 #
 # The test games are freely redistributable interactive-fiction games from
-# tests/fetch-interactive-fiction.sh: Advent (Z-code) and Glulxercise
-# (Glulx). Without -g (or SCUMMVM_GAMES) the game tests say SKIP and why.
+# tests/fetch-interactive-fiction.sh: Advent (Z-code), Glulxercise (Glulx),
+# Ditch Day Drifter (TADS 2) and The Quest of the Golden Banana (TADS 3).
+# Without -g (or SCUMMVM_GAMES) the game tests say SKIP and why.
 #
 # usage: run-gate.sh -m <miniBox checkout> [-g <game folder>]
 set -u
@@ -130,6 +131,23 @@ if zip="$(game_zip glulxercise.zip)"; then
 else
 	skip "glk:glulx: no glulxercise.zip in the game folder"
 fi
+
+
+# ---------------------------------------------------------------- TADS
+for kind in tads2 tads3; do
+	if [ "$kind" = tads2 ]; then zipname=ditchday.zip; label="Ditch Day Drifter (TADS 2)"; fi
+	if [ "$kind" = tads3 ]; then zipname=banana.zip; label="The Quest of the Golden Banana (TADS 3)"; fi
+	if zip="$(game_zip "$zipname")"; then
+		echo "== TADS ($label)"
+		mkwork "$kind" "$zip"
+		both "$kind" "$kind" 180 "${type_look[@]}"
+		same "glk:$kind" "$work/$kind.n.txt" "$work/$kind.w.txt" "$label, 180 frames with 'look' typed: native = sandbox"
+		"$native" "$work/$kind" --frames 180 > "$work/$kind-idle.txt" 2> /dev/null
+		differ "glk:input:$kind" "$work/$kind-idle.txt" "$work/$kind.n.txt" "typing changes the $kind run"
+	else
+		skip "glk:$kind: no $zipname in the game folder"
+	fi
+done
 
 # ---------------------------------------------------------------- refusals
 echo "== refusals"

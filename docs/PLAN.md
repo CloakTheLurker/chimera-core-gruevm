@@ -721,3 +721,40 @@ What the first milestone changed in the working tree:
   upstream stub. The next milestone is the Gargoyle GPL-2.0-or-later TADS
   runtime integration described in `docs/GLK-FORK-PLAN.md`, with a test
   story and the TADS 2/3 gate.
+
+
+## GrueVM milestone 2: TADS 2 and TADS 3 (2026-12-21)
+
+- TADS 2: `patches/0003-tads2-runtime-setup.patch` fills
+  `engines/glk/tads/tads2/post_compilation.cpp` with the built-in function
+  table, contents/inherited-vocabulary setup and the remaining runtime
+  pieces ported from Gargoyle's TADS 2 runner (`suprun.c`/`sup.c`), keeping
+  the compiler-only setup as stubs. Ditch Day Drifter now starts and parses
+  commands; before the patch it crashed in `runexe` on the empty stubs.
+- TADS 3: Gargoyle's TADS 2/3 runner (commit
+  `5dae68538b4d6661c04e93d6f54e9ebf706fcd35`, GPL-2.0-or-later by
+  permission of the TADS author) is vendored under `thirdparty/tads3/`
+  with `COPYING.Gargoyle` and `LICENSE.TXT`. `waterbox/tads3.mk` compiles
+  the runtime, its `askf_os.cpp`/`indlg_os.cpp` and
+  `waterbox/tads3_bridge.cpp`; `waterbox/tads3_compat.h` maps ScummVM's
+  Glk::TADS OS layer into the global names the runtime expects. TADS 3
+  sends its OS file/directory/time calls through `os_glk.cpp` and the new
+  `engines/glk/tads/os_tads3.cpp`; `patches/0004-tads3-runtime.patch` wires
+  `TADS3::runGame()` to `gruevm_tads3_run`, adds those hooks and fixes
+  `osfacc`'s return convention (`0` accessible, `-1` not), which had made
+  the runtime believe `Banana.t3` was missing and report `VM Error: file
+  not found`.
+- Tests: `tests/fetch-interactive-fiction.sh` now also fetches
+  `ditchday.zip` (SHA-1 `e166e9291afad11f0c2978c7b268cd0e6a0eac50`, its
+  `LICENSE.DDD` allows free unmodified distribution) and `banana.zip`
+  (SHA-1 `b9dc00ffc47b0aac0db3b237e3349a09e0d8e772`, Golden Banana is
+  freeware per IFDB), recording the licences of all four test games.
+  `run-gate.sh` passes 20 checks, adding `glk:tads2`, `glk:input:tads2`,
+  `glk:tads3` and `glk:input:tads3` (native = sandbox with `look` typed,
+  and the run differs without input). `tests/run-frontend.sh` passes 5/5
+  and `tests/check-release.sh` passes 3/3 (29 package contract checks).
+- Sizes after adding the TADS runtime: package about 55 MB
+  (57,239,543 bytes), `core.wbx` about 93 MB (96,763,464 bytes);
+  `check-wbx` reports no TLS symbols, no `%fs` accesses and nothing below
+  `rsp`. The package carries both Gargoyle's GPL copy and the upstream
+  TADS 3 source licence.
