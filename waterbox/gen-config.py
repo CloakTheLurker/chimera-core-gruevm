@@ -132,81 +132,12 @@ MODIFIER_INDEX = {"Key LeftShift": "SCVM_KEY_LSHIFT", "Key RightShift": "SCVM_KE
                   "Key LeftAlt": "SCVM_KEY_LALT", "Key RightAlt": "SCVM_KEY_RALT"}
 
 # ---- the settings and firmware -------------------------------------------------
-MACHINE = "It is part of the machine, so a movie needs the same value."
-SETTINGS = [
-    {"name": "musicDriver", "display": text("setting.musicdriver", "Music device"),
-     "type": "enum",
-     "options": ["auto", "adlib", "pcspk", "pcjr", "cms", "mt32", "cm32l", "null"],
-     "optionLabels": {
-         "auto": text("setting.musicdriver.auto", "As the game prefers"),
-         "adlib": text("setting.musicdriver.adlib", "AdLib (FM synthesis)"),
-         "pcspk": text("setting.musicdriver.pcspk", "PC speaker"),
-         "pcjr": text("setting.musicdriver.pcjr", "IBM PCjr"),
-         "cms": text("setting.musicdriver.cms", "Creative Music System"),
-         "mt32": text("setting.musicdriver.mt32", "Roland MT-32 (needs its ROMs)"),
-         "cm32l": text("setting.musicdriver.cm32l", "Roland CM-32L (needs its ROMs)"),
-         "null": text("setting.musicdriver.null", "No music"),
-     },
-     "default": "auto",
-     "description": text("setting.musicdriver.about",
-                         "The device ScummVM plays the game's music on, for games that can use more than one. "
-                         "The Roland devices are emulated and need their ROM files. " + MACHINE)},
-    {"name": "oplEmulator", "display": text("setting.oplemulator", "AdLib emulator"),
-     "type": "enum",
-     "options": ["auto", "mame", "db", "nuked"],
-     "optionLabels": {
-         "auto": text("setting.oplemulator.auto", "ScummVM's default"),
-         "mame": text("setting.oplemulator.mame", "MAME OPL"),
-         "db": text("setting.oplemulator.db", "DOSBox OPL"),
-         "nuked": text("setting.oplemulator.nuked", "Nuked OPL"),
-     },
-     "default": "auto",
-     "description": text("setting.oplemulator.about",
-                         "Which emulation of the AdLib sound chip plays AdLib music and sound. " + MACHINE)},
-    {"name": "subtitles", "display": text("setting.subtitles", "Subtitles"),
-     "type": "bool", "default": True,
-     "description": text("setting.subtitles.about",
-                          "Show the spoken lines as text, in games that have both speech and text. " + MACHINE)},
-    {"name": "renderer", "display": text("setting.renderer", "3D renderer"),
-     "type": "enum",
-     "options": ["software", "opengl", "opengl_shaders"],
-     "optionLabels": {
-         "software": text("setting.renderer.software", "Software (TinyGL)"),
-         "opengl": text("setting.renderer.opengl", "OpenGL"),
-         "opengl_shaders": text("setting.renderer.opengl_shaders", "OpenGL with shaders"),
-     },
-     "default": "software",
-     "description": text("setting.renderer.about",
-                         "How games drawn in 3D are drawn, the same choice as in ScummVM's own options. "
-                         "'Software (TinyGL)' is ScummVM's own software renderer, for every engine that has one "
-                         "(Grim Fandango, Myst III, The Longest Journey, Syberia, Penumbra and others). 'OpenGL' and "
-                         "'OpenGL with shaders' have the engines draw with their OpenGL renderers instead, on an "
-                         "OpenGL built into the core (Mesa's softpipe): the same picture on every computer, and "
-                         "slower. An engine that lacks the renderer chosen takes the nearest it has. The Colony and "
-                         "Thimbleweed Park, which have no software renderer, draw with the OpenGL in the core "
-                         "whichever is chosen. Games in 2D are not affected. " + MACHINE)},
-]
-
-FIRMWARE = [
-    {"id": "MT32_CONTROL.ROM", "display": text("firmware.mt32_control", "Roland MT-32 control ROM"),
-     "description": text("firmware.mt32_control.about",
-                         "The MT-32's program ROM, version 1.07. ScummVM's MT-32 emulation needs it."),
-     "size": 65536, "name": "MT32_CONTROL.ROM", "label": text("firmware.mt32_control.label", "MT-32 control ROM (1.07)"),
-     "requiredWhen": {"setting": "musicDriver", "is": "mt32"}, "sha1": "B083518FFFB7F66B03C23B7EB4F868E62DC5A987"},
-    {"id": "MT32_PCM.ROM", "display": text("firmware.mt32_pcm", "Roland MT-32 PCM ROM"),
-     "description": text("firmware.mt32_pcm.about", "The MT-32's sound samples. ScummVM's MT-32 emulation needs them."),
-     "size": 524288, "name": "MT32_PCM.ROM", "label": text("firmware.mt32_pcm.label", "MT-32 PCM ROM"),
-     "requiredWhen": {"setting": "musicDriver", "is": "mt32"}, "sha1": "F6B1EEBC4B2D200EC6D3D21D51325D5B48C60252"},
-    {"id": "CM32L_CONTROL.ROM", "display": text("firmware.cm32l_control", "Roland CM-32L control ROM"),
-     "description": text("firmware.cm32l_control.about",
-                         "The CM-32L's program ROM, version 1.02. ScummVM's CM-32L emulation needs it."),
-     "size": 65536, "name": "CM32L_CONTROL.ROM", "label": text("firmware.cm32l_control.label", "CM-32L control ROM (1.02)"),
-     "requiredWhen": {"setting": "musicDriver", "is": "cm32l"}, "sha1": "A439FBB390DA38CADA95A7CBB1D6CA199CD66EF8"},
-    {"id": "CM32L_PCM.ROM", "display": text("firmware.cm32l_pcm", "Roland CM-32L PCM ROM"),
-     "description": text("firmware.cm32l_pcm.about", "The CM-32L's sound samples. ScummVM's CM-32L emulation needs them."),
-     "size": 1048576, "name": "CM32L_PCM.ROM", "label": text("firmware.cm32l_pcm.label", "CM-32L PCM ROM"),
-     "requiredWhen": {"setting": "musicDriver", "is": "cm32l"}, "sha1": "289CC298AD532B702461BFC738009D9EBE8025EA"},
-]
+# GrueVM has no ScummVM music-device, AdLib, subtitle, 3D-renderer or MT-32
+# settings: Glk uses its own sound and 2D screen, and the core brings no
+# synthesizer firmware. The declarations stay empty until a Glk setting is
+# added here.
+SETTINGS = []
+FIRMWARE = []
 
 
 def write_json(path, obj):
@@ -220,15 +151,15 @@ def main():
     if len(set(names)) != len(names):
         sys.exit("a control is listed twice")
     config = {
-        "coreName": "ScummVM",
-        "systemId": "ScummVM",
-        "systemNames": {"ScummVM": "ScummVM"},
-        "author": "The ScummVM Team; chimera core by Sergio Martin",
-        "url": "https://github.com/scummvm/scummvm",
+        "coreName": "GrueVM",
+        "systemId": "GrueVM",
+        "systemNames": {"GrueVM": "GrueVM"},
+        "author": "The ScummVM Team; GrueVM fork by CloakTheLurker",
+        "url": "https://github.com/CloakTheLurker/chimera-core-gruevm",
         "runsOn": ["windows-x86_64", "linux-x86_64", "macos-x86_64"],
         "romFile": "game",
-        "extensions": {".zip": "ScummVM"},
-        "_comment_extensions": "A ScummVM game is a folder of files, given as a zip of the folder. ScummVM's own detector finds the game in it.",
+        "extensions": {".zip": "GrueVM"},
+        "_comment_extensions": "A Glk text-adventure game is a folder of files, given as a zip of the folder. ScummVM's Glk detector finds the game in it.",
         "deterministic": True,
         "memoryLayoutMiB": [512, 16, 16, 64, 3072],
         "_memoryLayoutMiB_note": "sbrk, sealed, invisible, plain, mmap. ScummVM's engines load what they need of the game into memory (musl gives large allocations to mmap); the zip itself is read where Chimera mounted it. ScummVM's own stack (16 MiB) is mmap'd.",
@@ -251,7 +182,7 @@ def main():
         "settings": SETTINGS,
         "firmware": FIRMWARE,
         "input": {
-            "name": "ScummVM",
+            "name": "GrueVM",
             "_comment": "A PC's keyboard and mouse, as ScummVM's games expect them. The mouse's place is two absolute axes, 0 to 65535 across and down whatever is on the screen (the game, or ScummVM's menus over it); the pointer moves when they change. The wheel's two controls each turn it one step when pressed.",
             "buttons": names,
             "mnemonics": {c[0]: c[5] for c in CONTROLS},
@@ -264,10 +195,10 @@ def main():
     write_json(os.path.join(HERE, "default_keybinds.json"), {
         "_comment": ["The keyboard binds to the host's same key, and the mouse to the host's mouse: its place in",
                      "the window to the two position axes, its buttons to the buttons. The wheel ships unbound."],
-        "AllTrollers": {"ScummVM": {c[0]: c[7] or "" for c in CONTROLS}},
-        "AllTrollersAutoFire": {"ScummVM": {}},
-        "AllTrollersAnalog": {"ScummVM": {a["name"]: {"Value": AXIS_BINDS[a["name"]], "Mult": 1.0, "Deadzone": 0.0}
-                                          for a in AXES}},
+        "AllTrollers": {"GrueVM": {c[0]: c[7] or "" for c in CONTROLS}},
+        "AllTrollersAutoFire": {"GrueVM": {}},
+        "AllTrollersAnalog": {"GrueVM": {a["name"]: {"Value": AXIS_BINDS[a["name"]], "Mult": 1.0, "Deadzone": 0.0}
+                                         for a in AXES}},
     })
 
     with open(os.path.join(HERE, "backend", "controls.h"), "w") as f:

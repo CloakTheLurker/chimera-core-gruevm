@@ -15,7 +15,7 @@
 CHIMERA_OBJS := $(DETECT_OBJS) $(filter-out backends/platform/null/%,$(OBJS))
 
 CORE_SRCS := backend/chimera-machine.cpp backend/chimera-fs.cpp backend/chimera-graphics.cpp \
-	backend/chimera-gl.cpp backend/chimera-saves.cpp wbx-entry.cpp
+	backend/chimera-saves.cpp wbx-entry.cpp
 CORE_OBJS := $(addprefix chimera/,$(CORE_SRCS:.cpp=.o))
 
 # patches/0001 is switched on for the core's build alone

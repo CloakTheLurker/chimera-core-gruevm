@@ -1,0 +1,162 @@
+diff --git a/engines/glk/adrift/detection_tables.h b/engines/glk/adrift/detection_tables.h
+index 7c382c53..e3f88383 100644
+--- a/engines/glk/adrift/detection_tables.h
++++ b/engines/glk/adrift/detection_tables.h
+@@ -1832,7 +1832,6 @@ const GlkDetectionEntry ADRIFT_GAMES[] = {
+ 	DT_ENTRY1("zombiewalk", "040812/Demo", "634b892a9ae2ccb944278a40903cd7fd", 583),
+ 	DT_ENTRY1("zomelec", "010731", "a1aad86dbdaf90688e36a5b0abdbbf35", 15320),
+ 
+-#ifndef RELEASE_BUILD
+ 	// Unsupported English ADRIFT 4 games
+ 	DT_ENTRY1("bloodrelatives", "01????", "d9384fe44f98113e5df8fdb4aba1d2a2", 81356),
+ 	DT_ENTRY1("nem", "05????", "01040757a6078cf1b9fa2ab80cb06a10", 21424),
+@@ -2043,7 +2042,6 @@ const GlkDetectionEntry ADRIFT_GAMES[] = {
+ 	DT_ENTRY1("mc_illumina", "2105?\?/v2", "185fff329dec70801e4b7957b4513808", 198446),
+ 	DT_ENTRY1("mc_illumina", "2105?\?/v3", "c96b0810cc672f053d2ff3f42b4ebce0", 195958),
+ 	DT_ENTRY1("mc_questgiver", "2105??", "98758b4ba735cf1503a32ad5fad95cce", 1555684),
+-#endif
+ 
+ 	// 1st One Hour Comp 2002
+ 	DT_ENTRY1("1h_endgame", "021021", "6036e5654786f841ca59f8f7e95276be", 4063),
+diff --git a/engines/glk/detection.cpp b/engines/glk/detection.cpp
+index c9599b22..071059aa 100644
+--- a/engines/glk/detection.cpp
++++ b/engines/glk/detection.cpp
+@@ -48,9 +48,7 @@
+ #include "glk/scott/detection.h"
+ #include "glk/zcode/detection.h"
+ 
+-#ifndef RELEASE_BUILD
+ #include "glk/tads/detection.h"
+-#endif
+ 
+ #include "base/plugins.h"
+ #include "common/md5.h"
+@@ -148,9 +146,7 @@ PlainGameList GlkMetaEngineDetection::getSupportedGames() const {
+ 	Glk::Quest::QuestMetaEngine::getSupportedGames(list);
+ 	Glk::Scott::ScottMetaEngine::getSupportedGames(list);
+ 	Glk::ZCode::ZCodeMetaEngine::getSupportedGames(list);
+-#ifndef RELEASE_BUILD
+ 	Glk::TADS::TADSMetaEngine::getSupportedGames(list);
+-#endif
+ 
+ 	return list;
+ }
+@@ -179,9 +175,7 @@ PlainGameDescriptor GlkMetaEngineDetection::findGame(const char *gameId) const {
+ 	FIND_GAME(Quest);
+ 	FIND_GAME(Scott);
+ 	FIND_GAME(ZCode);
+-#ifndef RELEASE_BUILD
+ 	FIND_GAME(TADS);
+-#endif
+ 
+ 	return PlainGameDescriptor::empty();
+ }
+@@ -262,10 +256,8 @@ Common::Error GlkMetaEngineDetection::identifyGame(DetectedGame &game, const voi
+ }
+ 
+ DetectedGames GlkMetaEngineDetection::detectGames(const Common::FSList &fslist, uint32 /*skipADFlags*/, bool /*skipIncomplete*/) {
+-#ifndef RELEASE_BUILD
+ 	// This is as good a place as any to detect multiple sub-engines using the same Ids
+ 	detectClashes();
+-#endif
+ 
+ 	DetectedGames detectedGames;
+ 	Glk::Adrift::AdriftMetaEngine::detectGames(fslist, detectedGames);
+@@ -283,9 +275,7 @@ DetectedGames GlkMetaEngineDetection::detectGames(const Common::FSList &fslist,
+ 	Glk::Quest::QuestMetaEngine::detectGames(fslist, detectedGames);
+ 	Glk::Scott::ScottMetaEngine::detectGames(fslist, detectedGames);
+ 	Glk::ZCode::ZCodeMetaEngine::detectGames(fslist, detectedGames);
+-#ifndef RELEASE_BUILD
+ 	Glk::TADS::TADSMetaEngine::detectGames(fslist, detectedGames);
+-#endif
+ 
+ 	return detectedGames;
+ }
+@@ -307,9 +297,7 @@ void GlkMetaEngineDetection::detectClashes() const {
+ 	Glk::Quest::QuestMetaEngine::detectClashes(map);
+ 	Glk::Scott::ScottMetaEngine::detectClashes(map);
+ 	Glk::ZCode::ZCodeMetaEngine::detectClashes(map);
+-#ifndef RELEASE_BUILD
+ 	Glk::TADS::TADSMetaEngine::detectClashes(map);
+-#endif
+ }
+ 
+ uint GlkMetaEngineDetection::getMD5Bytes() const {
+@@ -345,9 +333,7 @@ void GlkMetaEngineDetection::dumpDetectionEntries() const {
+         { Glk::Quest::QuestMetaEngine::getDetectionEntries(), EngineName::OTHER },
+         { Glk::Scott::ScottMetaEngine::getDetectionEntries(), EngineName::OTHER },
+         { Glk::ZCode::ZCodeMetaEngine::getDetectionEntries(), EngineName::OTHER },
+-#ifndef RELEASE_BUILD
+         { Glk::TADS::TADSMetaEngine::getDetectionEntries(), EngineName::OTHER },
+-#endif
+         { nullptr, EngineName::OTHER }
+     };
+ 
+diff --git a/engines/glk/metaengine.cpp b/engines/glk/metaengine.cpp
+index 596d3d4d..d9d3ee95 100644
+--- a/engines/glk/metaengine.cpp
++++ b/engines/glk/metaengine.cpp
+@@ -54,13 +54,12 @@
+ #include "glk/scott/detection.h"
+ #include "glk/scott/scott.h"
+ 
+-#ifndef RELEASE_BUILD
+ #include "glk/tads/detection.h"
+ #include "glk/tads/tads2/tads2.h"
+ #include "glk/tads/tads3/tads3.h"
+-#endif
+ 
+ #include "base/plugins.h"
++#include "common/debug.h"
+ #include "common/md5.h"
+ #include "common/memstream.h"
+ #include "common/savefile.h"
+@@ -112,16 +111,8 @@ bool Glk::GlkEngine::hasFeature(EngineFeature f) const {
+ }
+ 
+ bool isGameAllowed(GameSupportLevel supportLevel) {
+-	bool showTestingWarning = false;
+-#ifdef RELEASE_BUILD
+-	showTestingWarning = true;
+-#endif
+-
+-	if (((supportLevel == kUnstableGame
+-		|| (supportLevel == kTestingGame && showTestingWarning)))
+-		&& !Engine::warnUserAboutUnsupportedGame())
+-		return false;
+-
++	if (supportLevel == kUnstableGame || supportLevel == kTestingGame)
++		warning("Glk: allowing unsupported or testing game without prompting");
+ 	return true;
+ }
+ 
+@@ -143,9 +134,7 @@ template<class META, class ENG>bool create(OSystem *syst,
+ 
+ Common::Error GlkMetaEngine::createInstance(OSystem *syst, Engine **engine,
+ 		const DetectedGame &gameDescriptor, const void *metaEngineDescriptor) {
+-#ifndef RELEASE_BUILD
+ 	Glk::GameDescriptor td = Glk::GameDescriptor::empty();
+-#endif
+ 	assert(engine);
+ 
+ 	Glk::GlkGameDescription *gameDesc = static_cast<Glk::GlkGameDescription *>(
+@@ -169,16 +158,14 @@ Common::Error GlkMetaEngine::createInstance(OSystem *syst, Engine **engine,
+ 	else if ((create<Glk::Quest::QuestMetaEngine, Glk::Quest::Quest>(syst, *gameDesc, *engine))) {}
+ 	else if ((create<Glk::Scott::ScottMetaEngine, Glk::Scott::Scott>(syst, *gameDesc, *engine))) {}
+ 	else if ((create<Glk::ZCode::ZCodeMetaEngine, Glk::ZCode::ZCode>(syst, *gameDesc, *engine))) {}
+-#ifndef RELEASE_BUILD
+ 	else if ((td = Glk::TADS::TADSMetaEngine::findGame(gameDesc->_gameId.c_str()))._description) {
+ 		if (!isGameAllowed(td._supportLevel))
+ 			return Common::kUserCanceled;
+ 		else if (td._options & Glk::TADS::OPTION_TADS3)
+-			new Glk::TADS::TADS3::TADS3(syst, *gameDesc);
++			*engine = new Glk::TADS::TADS3::TADS3(syst, *gameDesc);
+ 		else
+-			new Glk::TADS::TADS2::TADS2(syst, *gameDesc);
++			*engine = new Glk::TADS::TADS2::TADS2(syst, *gameDesc);
+ 	}
+-#endif
+ 	else {
+ 		delete gameDesc;
+ 		return Common::kNoGameDataFoundError;

@@ -1,21 +1,14 @@
 #!/bin/bash
-# The published package's own checks (the test package's are run-gate.sh and
-# run-frontend.sh). The published package is built without ScummVM's two
-# test engines (build-package.sh without -t), so it cannot play the tests'
-# games; this checks, through Chimera's chimera-run, that:
+# GrueVM's package checks, through Chimera's chimera-run:
 #
-# - release:variant   it says it is the published build (build.json) and its
+# - release:variant   it says it is the release build (build.json) and its
 #                     version does not end in "tests"
-# - release:no-tests  a project of testbed's game and one of Playground 3D's
-#                     are refused: ScummVM's detector (which knows every
-#                     engine's games) finds each, and there is no engine to
-#                     run it, "Could not find suitable engine plugin"
-# - release:game      Beneath a Steel Sky (scummvm.org's freeware; -g, or SKIP
-#                     without it), 1500 frames with Escape and a click, in a
+# - release:game      a Glk game from tests/fetch-interactive-fiction.sh
+#                     (-g, or SKIP without it), with typed input, in a
 #                     project: the last picture is the native reference's
 # - release:contract  Chimera's contract tests (test-packages) on its folder
 #
-# usage: tests/check-release.sh --chimera-root <chimera> --package <scummvm.chimeraCore> [-g <freeware games>]
+# usage: tests/check-release.sh --chimera-root <chimera> --package <gruevm.chimeraCore> [-g <games>]
 # Needs the native reference built (make -f waterbox/native.mk).
 set -u
 
@@ -34,7 +27,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 [ -n "$chimera_root" ] && [ -d "$chimera_root" ] || { echo "say where Chimera is: --chimera-root <chimera checkout>" >&2; exit 2; }
-[ -n "$pkg" ] && [ -f "$pkg" ] || { echo "say which package: --package <scummvm.chimeraCore>" >&2; exit 2; }
+[ -n "$pkg" ] && [ -f "$pkg" ] || { echo "say which package: --package <gruevm.chimeraCore>" >&2; exit 2; }
 chimera_root="$(cd "$chimera_root" && pwd)"
 pkg="$(cd "$(dirname "$pkg")" && pwd)/$(basename "$pkg")"
 crun="$chimera_root/build/dll/chimera-run"
@@ -52,7 +45,6 @@ report() {
 }
 [ -x "$crun" ] || { echo "no chimera-run at $crun" >&2; exit 2; }
 
-# ---------------------------------------------------------------- what it says it is
 unzip -p "$pkg" build.json > "$work/build.json" 2>/dev/null
 unzip -p "$pkg" waterbox.config > "$work/waterbox.config" 2>/dev/null
 variant="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("variant",""))' "$work/build.json" 2>/dev/null)"
@@ -63,66 +55,39 @@ else
 	report "release:variant" FAIL "variant '$variant', version '$version'"
 fi
 
-# ---------------------------------------------------------------- no test engines
-refused() { # refused <name> <zip>
-	local dir="$work/$1"
-	mkdir -p "$dir"
-	cp "$2" "$dir/game.zip"
-	python3 "$here/make-project.py" "$pkg" "$dir/p.chimeraProject" 10 -- "game=$dir/game.zip" > /dev/null
-	( cd "$dir" && timeout 300 "$crun" --project "$dir/p.chimeraProject" "$pkg" --files "$dir" --frames 10 \
-		--meta "$dir/p.meta" > "$dir/p.log" 2>&1 )
-	if grep -q '^status=ERROR' "$dir/p.meta" 2>/dev/null && grep -q 'Could not find suitable engine plugin' "$dir/p.meta"; then
-		echo "refused"
-	else
-		echo "$(grep -m1 '^status=' "$dir/p.meta" 2>/dev/null) $(grep -m1 '^detail=' "$dir/p.meta" 2>/dev/null)"
-	fi
-}
-python3 "$here/make-testbed.py" "$work/testbed.zip"
-python3 "$here/make-playground3d.py" "$work/playground3d.zip"
-tb="$(refused testbed "$work/testbed.zip")"
-pg="$(refused playground3d "$work/playground3d.zip")"
-if [ "$tb" = refused ] && [ "$pg" = refused ]; then
-	report "release:no-tests" PASS "testbed's game and Playground 3D's are found and refused, \"Could not find suitable engine plugin\": the test engines are not in it"
-else
-	report "release:no-tests" FAIL "testbed: $tb; Playground 3D: $pg"
-fi
-
-# ---------------------------------------------------------------- a game plays
-if [ -n "$games" ] && [ -f "$games/BASS-Floppy-1.3.zip" ]; then
+if [ -n "$games" ] && [ -f "$games/advent.zip" ]; then
 	if [ ! -x "$rn" ]; then
 		report "release:game" FAIL "the native reference is not built ($rn)"
 	else
-		dir="$work/sky"
+		frames=180
+		press=(--press 30:KeyL:1 --press 32:KeyO:1 --press 34:KeyO:1 --press 36:KeyK:1 --press 38:KeyEnter:1)
+		dir="$work/zcode"
 		mkdir -p "$dir/native"
-		cp "$games/BASS-Floppy-1.3.zip" "$dir/sky.zip"
-		cp "$games/BASS-Floppy-1.3.zip" "$dir/native/sky.zip"
-		printf '{"game":["sky.zip"]}' > "$dir/native/slots"
+		cp "$games/advent.zip" "$dir/game.zip"
+		cp "$games/advent.zip" "$dir/native/game.zip"
+		printf '{"game":["game.zip"]}' > "$dir/native/slots"
 		printf '{}' > "$dir/native/settings"
-		# Escape at 300 skips the intro; a click at (100,88) at 480 (the
-		# mouse put there a frame before the button is held 3 frames)
-		ax=$((100 * 65536 / 320)); ay=$((88 * 65536 / 200))
-		"$rn" "$dir/native" --frames 1500 --press 300:KeyEscape:2 --press "480:X=$ax,Y=$ay:1" \
-			--press "485:X=$ax,Y=$ay,MouseLeftButton:3" --screenshot "1499:$dir/native.tga" > "$dir/native.txt" 2> "$dir/native.err"
-		python3 "$here/make-project.py" "$pkg" "$dir/p.chimeraProject" 1500 "press=Key Escape:300:2" \
-			"axis=Mouse Position X:480:$ax" "axis=Mouse Position Y:480:$ay" "press=Mouse Left Button:485:3" \
-			-- "game=$dir/sky.zip" > /dev/null
-		( cd "$dir" && timeout 900 "$crun" --project "$dir/p.chimeraProject" "$pkg" --files "$dir" --frames 1500 \
-			--screenshot "1499=$dir/run.tga" --meta "$dir/p.meta" > "$dir/p.log" 2>&1 )
+		"$rn" "$dir/native" --frames "$frames" "${press[@]}" \
+			--screenshot "$((frames - 1)):$dir/native.tga" > "$dir/native.txt" 2> "$dir/native.err"
+		python3 "$here/make-project.py" "$pkg" "$dir/p.chimeraProject" "$frames" \
+			"press=Key L:30:1" "press=Key O:32:1" "press=Key O:34:1" "press=Key K:36:1" "press=Key Enter:38:1" \
+			-- "game=$dir/game.zip" > /dev/null
+		( cd "$dir" && timeout 900 "$crun" --project "$dir/p.chimeraProject" "$pkg" --files "$dir" --frames "$frames" \
+			--screenshot "$((frames - 1))=$dir/run.tga" --meta "$dir/p.meta" > "$dir/p.log" 2>&1 )
 		if grep -q '^status=OK' "$dir/p.meta" 2>/dev/null &&
 		   python3 "$here/compare-pictures.py" "$dir/native.tga" "$dir/run.tga" > "$dir/pic.txt" 2>&1; then
-			report "release:game" PASS "Beneath a Steel Sky, 1500 frames (Escape, a click) in a project: the last picture is the native reference's, $(cat "$dir/pic.txt")"
+			report "release:game" PASS "Advent, 180 frames with 'look' typed in a project: the last picture is the native reference's, $(cat "$dir/pic.txt")"
 		else
-			report "release:game" FAIL "$(grep -m1 '^detail=' "$dir/p.meta" 2>/dev/null) $(cat "$dir/pic.txt" 2>/dev/null) (build/release-check/sky)"
+			report "release:game" FAIL "$(grep -m1 '^detail=' "$dir/p.meta" 2>/dev/null) $(cat "$dir/pic.txt" 2>/dev/null) (build/release-check/zcode)"
 		fi
 	fi
 else
-	report "release:game" SKIP "needs BASS-Floppy-1.3.zip in a folder given with -g (tests/fetch-freeware.sh)"
+	report "release:game" SKIP "needs advent.zip in a folder given with -g (tests/fetch-interactive-fiction.sh)"
 fi
 
-# ---------------------------------------------------------------- Chimera's contract tests
 if [ -x "$contract" ]; then
 	mkdir -p "$work/cores"
-	cp "$pkg" "$work/cores/scummvm.chimeraCore"
+	cp "$pkg" "$work/cores/gruevm.chimeraCore"
 	if CHIMERA_CORES_DIR="$work/cores" timeout 1500 "$contract" "$work/cores" > "$work/contract.txt" 2>&1; then
 		report "release:contract" PASS "$(grep -c '^PASS' "$work/contract.txt") of Chimera's package checks pass ($(tail -1 "$work/contract.txt"))"
 	else

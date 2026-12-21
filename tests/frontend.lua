@@ -41,7 +41,7 @@ end
 meta.metaPath = job.meta
 
 local function body()
-	if emu.getcorename() ~= "ScummVM" then
+	if emu.getcorename() ~= "GrueVM" then
 		finish("ERROR", "wrong core: " .. tostring(emu.getcorename()))
 	end
 

@@ -7,11 +7,7 @@
 # Usage: make -f native.mk -j4 MB=<miniBox checkout>
 
 .DEFAULT_GOAL := all
-# TEST_ENGINES=no leaves out ScummVM's two test engines (testbed and
-# Playground 3D): the published package's build, in its own folder
-# (build/native-release). The tests build and use the one with them.
-TEST_ENGINES ?= yes
-FLAVOR := native$(if $(filter no,$(TEST_ENGINES)),-release,)
+FLAVOR := native
 CC  := gcc
 CXX := g++
 DEPS_CFLAGS :=
@@ -19,8 +15,6 @@ SVM_CXXFLAGS :=
 SVM_LDFLAGS :=
 EMULIBC_INC := -I$(abspath native-shim)
 CORE_C_EXTRA :=
-MESA_BUILD := build-native
-MESA_SETUP := -n
 include common.mk
 
 # the sandbox's math functions, natively (make-native-libm.sh)
@@ -37,8 +31,7 @@ $(B)/core/run-native.o: run-native.c gate-harness.h input-names.h $(B)/core/flag
 	gcc -O2 -Wall -c -o $@ run-native.c
 
 $(B)/run-native: $(SVM)/link.stamp $(CORE_C_OBJS) $(B)/core/data.o $(B)/core/run-native.o $(LIBM)/libchimera-m.a
-	$(MESA_CHECK)
-	g++ -no-pie -o $@ $(B)/core/run-native.o $(CORE_C_OBJS) $(B)/core/data.o $(SVM_LINK) $(MESA_LINK) \
+	g++ -no-pie -o $@ $(B)/core/run-native.o $(CORE_C_OBJS) $(B)/core/data.o $(SVM_LINK) \
 		$(LIBM)/libchimera-m.a $(SAME_WRAP_FLAGS) $(NATIVE_WRAP_FLAGS) $$(cat $(LIBM)/wrap-flags) -lm
 
 # run-wbx links the miniBox host library

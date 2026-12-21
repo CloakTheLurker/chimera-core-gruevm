@@ -1,32 +1,25 @@
 #!/bin/sh
-# Builds the ScummVM core package, scummvm.chimeraCore.
+# Builds the GrueVM core package, gruevm.chimeraCore.
 #
 # A package is core.wbx (fixed name) + waterbox.config + default_keybinds.json +
 # file_slots.json + the licences, loaded through chimera's one built-in generic
 # adapter. It carries no game: a project brings the game as a zip of its
 # folder. ScummVM's own data files are built into core.wbx.
 #
-# Two packages are made from the same sources. The published one (the
-# default) leaves out ScummVM's two test engines, testbed and Playground 3D
-# (built by guest.mk TEST_ENGINES=no, in build/guest-release). The test
-# package (-t) has them: the tests and the frontend tests play them. Its
-# version ends in "tests", and build.json says which package it is.
+# GrueVM is Glk-only, so there is one package: the release build is also
+# the package the tests play. Its build.json variant is "release".
 #
-# Usage: ./build-package.sh [-t] [-m <miniBox dir>] [-r <chimera root>] [-o <out dir>]
-#   -t makes the test package.
+# Usage: ./build-package.sh [-m <miniBox dir>] [-r <chimera root>] [-o <out dir>]
 #   -r installs the package into <chimera root>/build/Cores (what CI's publish
-#      job does); -o writes it to <out dir> instead. Neither: build/package
-#      (the published one) or build/package-tests (-t).
+#      job does); -o writes it to <out dir> instead. Neither: build/package.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 mb="${MINIBOX_DIR:-}"
 chimera_root=""
 out=""
-tests=no
-while getopts "tm:r:o:" opt; do
+while getopts "m:r:o:" opt; do
 	case "$opt" in
-		t) tests=yes ;;
 		m) mb="$OPTARG" ;;
 		r) chimera_root="$OPTARG" ;;
 		o) out="$OPTARG" ;;
@@ -43,19 +36,13 @@ fi
 [ -n "$mb" ] || { echo "give miniBox: -m <path>, MINIBOX_DIR, or -r <chimera root>" >&2; exit 1; }
 [ -d "$mb" ] || { echo "miniBox not found at $mb; pass -m <path> or set MINIBOX_DIR" >&2; exit 1; }
 mb="$(cd "$mb" && pwd)"
-if [ "$tests" = yes ]; then
-	variant=tests
-	guest="$root/build/guest"
-	[ -n "$out" ] || out="$root/build/package-tests"
-else
-	variant=release
-	guest="$root/build/guest-release"
-	[ -n "$out" ] || out="$root/build/package"
-fi
+variant=release
+guest="$root/build/guest"
+[ -n "$out" ] || out="$root/build/package"
 
 # the guest (guest.mk runs check-wbx before it calls core.wbx built)
 mkdir -p "$root/build"
-make -C "$here" -f guest.mk MB="$mb" TEST_ENGINES="$tests" -j"${JOBS:-4}" > "$root/build/package-make-$variant.log" 2>&1 || {
+make -C "$here" -f guest.mk MB="$mb" -j"${JOBS:-4}" > "$root/build/package-make-$variant.log" 2>&1 || {
 	tail -20 "$root/build/package-make-$variant.log" >&2; echo "the guest build failed (build/package-make-$variant.log)" >&2; exit 1; }
 # where the code reads its thread pointer, listed in the image: an Intel Mac
 # rewrites those reads as the core loads (miniBox's wbx-tp-rewrite.py)
@@ -92,10 +79,6 @@ if [ -z "$core_version" ]; then
 	else
 		core_version="unversioned+local"
 	fi
-fi
-# the test package says so in its version
-if [ "$variant" = tests ]; then
-	case "$core_version" in *+*) core_version="$core_version.tests" ;; *) core_version="$core_version+tests" ;; esac
 fi
 # When that commit was made, beside it (chimera issue #67): the COMMIT's date, in
 # UTC, and never the build's - the same commit must still make the same package.
@@ -149,7 +132,7 @@ json.dump({
 PYPROV
 
 mkdir -p "$out"
-zip_path="$out/scummvm.chimeraCore"
+zip_path="$out/gruevm.chimeraCore"
 rm -f "$zip_path"
 # deterministic packaging: sorted entries, fixed timestamp/permissions, pinned
 # compression - the package's SHA1 is the core's identity (movies cite it)

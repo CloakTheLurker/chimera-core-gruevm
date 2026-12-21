@@ -7,10 +7,6 @@ is checked against its templates again.
 
   jpeg/      libjpeg-turbo's jconfig.h, jconfigint.h, jversion.h
   fribidi/   FriBidi's config.h and fribidi-config.h
-  ogg/ogg/   libogg's config_types.h
-  flac/      libFLAC's config.h
   mad/       libmad's mad.h (the release's mad.h.in, filled in)
-  mpeg2/     libmpeg2's config.h
-  faad/      FAAD2's faad.h (include/faad.h.in, filled in)
 
 These files are under the licence of the library they belong to.

@@ -13,9 +13,11 @@ This repository is licensed as follows:
 - ScummVM is the submodule extern/scummvm, unmodified in the repository (the
   build applies patches/ to it), under its own licences: GPL-3.0-or-later,
   with some parts under other free licences listed in extern/scummvm/LICENSES.
-  The libraries it is built with are the submodule extern/libretro-deps, each
+  The libraries it is built with are fetched from their own releases, each
   under its own licence (waterbox/package-licenses.json names them all;
-  waterbox/licenses/ holds the texts that submodule lacks).
+  waterbox/licenses/ holds their licence texts). GrueVM keeps only the
+  libraries needed by ScummVM's Glk engine: zlib, libpng, libjpeg-turbo,
+  FreeType, FriBidi and libmad.
 
 - BUILT ARTIFACTS (core.wbx and the core package) combine this repository's
   code with ScummVM and those libraries and are distributed under the
@@ -27,6 +29,7 @@ This repository is licensed as follows:
 MIT License
 
 Copyright (c) 2026 Sergio Martin and the Chimera contributors
+GrueVM fork additions copyright (c) 2026 CloakTheLurker
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

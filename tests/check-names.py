@@ -33,7 +33,7 @@ folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "waterbo
 # coreName, the engine, the games, their characters, the company
 NAMES = ["Chimera", "TAStudio", "GitHub", "Lua", "Windows", "Linux", "macOS", "OpenGL", "Vulkan", "Direct3D", "SQLite",
          "Sublime Text", "miniBox", "ffmpeg", "Qt", "Wayland",
-         "ScummVM", "AdLib", "Roland", "MT-32", "CM-32L", "IBM PCjr", "IBM", "PCjr", "Creative Music System",
+         "ScummVM", "GrueVM", "AdLib", "Roland", "MT-32", "CM-32L", "IBM PCjr", "IBM", "PCjr", "Creative Music System",
          "MAME", "DOSBox", "Nuked", "OPL", "Deflate", "TinyGL", "Mesa", "softpipe", "Grim Fandango", "Myst III",
          "The Longest Journey", "Syberia", "Penumbra", "The Colony", "Thimbleweed Park"]
 LATIN = "A-Za-z\u00c0-\u024f"

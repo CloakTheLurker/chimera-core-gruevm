@@ -99,23 +99,6 @@ FRIBIDI_NAMES := fribidi-arabic fribidi-bidi-types fribidi-bidi fribidi-brackets
 	fribidi-mirroring fribidi-run fribidi-shape fribidi
 FRIBIDI_FLAGS := -I$(CFG)/fribidi -I$(FRIBIDI_DIR)/lib -DHAVE_CONFIG_H -DFRIBIDI_BUILD -DFRIBIDI_LIB_STATIC
 
-# ---- libogg and libvorbis (decoding only: ScummVM never encodes)
-OGG_DIR := $(call lockdir,libogg)
-OGG_NAMES := bitwise framing
-OGG_FLAGS := -I$(CFG)/ogg -I$(OGG_DIR)/include
-VORBIS_DIR := $(call lockdir,libvorbis)
-VORBIS_NAMES := analysis bitrate block codebook envelope floor0 floor1 info lookup lpc lsp mapping0 mdct psy \
-	registry res0 sharedbook smallft synthesis window
-VORBIS_FLAGS := -I$(VORBIS_DIR)/include -I$(VORBIS_DIR)/lib $(OGG_FLAGS)
-VORBISFILE_NAMES := vorbisfile
-VORBISFILE_FLAGS := $(VORBIS_FLAGS)
-
-# ---- libFLAC: its decoder, no intrinsics (FLAC__NO_ASM), no Ogg
-FLAC_DIR := $(call lockdir,flac)
-FLAC_NAMES := bitmath bitreader cpu crc fixed float format lpc md5 memory metadata_object stream_decoder window
-FLAC_FLAGS := -I$(CFG)/flac -DHAVE_CONFIG_H -I$(FLAC_DIR)/src/libFLAC/include -I$(FLAC_DIR)/include -DFLAC__NO_ASM \
-	-DFLAC__NO_DLL
-
 # ---- libmad (Tenacity's continuation of it): 64-bit fixed-point C
 # (FPM_64BIT, in deps-config/mad/mad.h), as its CMake chooses on x86-64
 MAD_DIR := $(call lockdir,libmad)
@@ -123,32 +106,6 @@ MAD_NAMES := bit decoder fixed frame huffman layer12 layer3 stream synth timer v
 MAD_FLAGS := -I$(CFG)/mad -I$(MAD_DIR)/src -DOPT_SPEED -DHAVE_SYS_TYPES_H -DHAVE_SYS_WAIT_H -DHAVE_SYS_MMAN_H \
 	-DHAVE_SYS_STAT_H -DHAVE_UNISTD_H -DHAVE_ASSERT_H -DHAVE_FCNTL_H -DHAVE_LIMITS_H -DHAVE_FTRUNCATE -DHAVE_PIPE \
 	-DHAVE_FORK -DHAVE_WAITPID
-
-# ---- FAAD2: floating point, with dynamic range control (its CMake's
-# "faad" library: every file in libfaad/)
-FAAD_DIR := $(call lockdir,faad2)
-FAAD_NAMES := bits cfft common decoder drc drm_dec error filtbank hcr huffman ic_predict is lt_predict mdct mp4 ms \
-	output pns ps_dec ps_syntax pulse rvlc sbr_dct sbr_dec sbr_e_nf sbr_fbt sbr_hfadj sbr_hfgen sbr_huff sbr_qmf \
-	sbr_syntax sbr_tf_grid specrec ssr ssr_fb ssr_ipqf syntax tns
-FAAD_FLAGS := -I$(CFG)/faad -I$(FAAD_DIR)/include -I$(FAAD_DIR)/libfaad -DHAVE_INTTYPES_H=1 -DHAVE_MEMCPY=1 \
-	-DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 -DHAVE_SYS_STAT_H=1 -DHAVE_SYS_TYPES_H=1 '-DPACKAGE_VERSION="2.11.4"' \
-	-DAPPLY_DRC -DHAVE_LRINTF=1 -ffloat-store
-
-# ---- libtheora's decoder (plain C: no x86 code without OC_X86_ASM)
-THEORA_DIR := $(call lockdir,libtheora)
-THEORA_NAMES := apiwrapper bitpack decapiwrapper decinfo decode dequant fragment huffdec idct info internal quant state
-THEORA_FLAGS := -I$(THEORA_DIR)/include $(OGG_FLAGS)
-
-# ---- libmpeg2: the C code alone (deps-config/mpeg2/config.h names no
-# architecture, so no MMX code is built or chosen)
-MPEG2_DIR := $(call lockdir,libmpeg2)
-MPEG2_NAMES := alloc header decode slice motion_comp idct cpu_accel cpu_state
-MPEG2_FLAGS := -I$(CFG)/mpeg2 -DHAVE_CONFIG_H -I$(MPEG2_DIR)/include -I$(MPEG2_DIR)/libmpeg2
-
-# ---- giflib
-GIF_DIR := $(call lockdir,giflib)
-GIF_NAMES := dgif_lib egif_lib gifalloc gif_err gif_font gif_hash openbsd-reallocarray quantize
-GIF_FLAGS := -I$(GIF_DIR)
 
 define dep_lib
 $(1)_OBJS := $$(addprefix $$(DEPS)/obj/$(1)/,$$(addsuffix .o,$$($(1)_NAMES)))
@@ -166,17 +123,9 @@ $(eval $(call dep_lib,PNG,$(PNG_DIR),png))
 $(eval $(call dep_lib,JPEG,$(JPEG_DIR)/src,jpeg))
 $(eval $(call dep_lib,FT,$(FT_DIR)/src,freetype))
 $(eval $(call dep_lib,FRIBIDI,$(FRIBIDI_DIR)/lib,fribidi))
-$(eval $(call dep_lib,OGG,$(OGG_DIR)/src,ogg))
-$(eval $(call dep_lib,VORBIS,$(VORBIS_DIR)/lib,vorbis))
-$(eval $(call dep_lib,VORBISFILE,$(VORBIS_DIR)/lib,vorbisfile))
-$(eval $(call dep_lib,FLAC,$(FLAC_DIR)/src/libFLAC,FLAC))
 $(eval $(call dep_lib,MAD,$(MAD_DIR)/src,mad))
-$(eval $(call dep_lib,FAAD,$(FAAD_DIR)/libfaad,faad))
-$(eval $(call dep_lib,THEORA,$(THEORA_DIR)/lib,theoradec))
-$(eval $(call dep_lib,MPEG2,$(MPEG2_DIR)/libmpeg2,mpeg2))
-$(eval $(call dep_lib,GIF,$(GIF_DIR),gif))
 
-DEP_LIBS := z png jpeg freetype fribidi ogg vorbis vorbisfile FLAC mad faad theoradec mpeg2 gif
+DEP_LIBS := z png jpeg freetype fribidi mad
 DEP_ARCHIVES := $(foreach l,$(DEP_LIBS),$(DEPS)/lib/lib$(l).a)
 
 # The headers, where ScummVM's sources look for them, and a pkg-config file
@@ -185,24 +134,15 @@ DEP_ARCHIVES := $(foreach l,$(DEP_LIBS),$(DEPS)/lib/lib$(l).a)
 lockver = $(shell awk '$$1 == "$(1)" { print $$2 }' $(ROOT)/waterbox/deps.lock)
 $(DEPS)/include.stamp: $(DEPS)/flags
 	rm -rf $(DEPS)/include $(DEPS)/lib/pkgconfig
-	mkdir -p $(DEPS)/include/freetype2 $(DEPS)/include/fribidi $(DEPS)/include/ogg $(DEPS)/include/vorbis \
-		$(DEPS)/include/FLAC $(DEPS)/include/theora $(DEPS)/include/mpeg2dec $(DEPS)/lib/pkgconfig
+	mkdir -p $(DEPS)/include/freetype2 $(DEPS)/include/fribidi $(DEPS)/lib/pkgconfig
+	cp $(CFG)/mad/mad.h $(DEPS)/include/
 	cp $(ZLIB_HDRS) $(PNG_HDRS) $(JPEG_HDRS) $(DEPS)/include/
 	cp $(PNG_DIR)/scripts/pnglibconf.h.prebuilt $(DEPS)/include/pnglibconf.h
 	cp -r $(FT_DIR)/include/ft2build.h $(FT_DIR)/include/freetype $(DEPS)/include/freetype2/
 	cp $(FRIBIDI_DIR)/lib/fribidi*.h $(CFG)/fribidi/fribidi-config.h $(DEPS)/include/fribidi/
-	cp $(OGG_DIR)/include/ogg/ogg.h $(OGG_DIR)/include/ogg/os_types.h $(CFG)/ogg/ogg/config_types.h $(DEPS)/include/ogg/
-	cp $(VORBIS_DIR)/include/vorbis/*.h $(DEPS)/include/vorbis/
-	cp $(FLAC_DIR)/include/FLAC/*.h $(DEPS)/include/FLAC/
-	cp $(CFG)/mad/mad.h $(CFG)/faad/faad.h $(FAAD_DIR)/include/neaacdec.h $(GIF_DIR)/gif_lib.h $(DEPS)/include/
-	cp $(THEORA_DIR)/include/theora/*.h $(DEPS)/include/theora/
-	cp $(MPEG2_DIR)/include/mpeg2.h $(DEPS)/include/mpeg2dec/
 	for pc in "zlib:z:$(call lockver,zlib)" "libpng:png -lz:$(call lockver,libpng)" \
 		"freetype2:freetype -lz:$(call lockver,freetype):/freetype2" "fribidi:fribidi:$(call lockver,fribidi)" \
-		"ogg:ogg:$(call lockver,libogg)" "vorbis:vorbis -logg:$(call lockver,libvorbis)" \
-		"vorbisfile:vorbisfile -lvorbis -logg:$(call lockver,libvorbis)" "flac:FLAC:$(call lockver,flac)" \
-		"mad:mad:$(call lockver,libmad)" "libgif:gif:$(call lockver,giflib)" \
-		"theoradec:theoradec -logg:$(call lockver,libtheora)" "libmpeg2:mpeg2:$(call lockver,libmpeg2)"; do \
+		"mad:mad:$(call lockver,libmad)"; do \
 		name=$${pc%%:*}; rest=$${pc#*:}; libs=$${rest%%:*}; rest=$${rest#*:}; ver=$${rest%%:*}; \
 		sub=$$(printf '%s' "$$rest" | sed -n 's/^[^:]*://p'); \
 		printf 'prefix=%s\nName: %s\nDescription: %s\nVersion: %s\nLibs: -L%s/lib -l%s\nCflags: -I%s/include%s\n' \

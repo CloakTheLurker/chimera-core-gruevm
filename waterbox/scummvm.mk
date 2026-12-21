@@ -3,48 +3,44 @@
 # written to) and built by its own Makefile.
 #
 # ScummVM is configured for its "null" backend, the one with no window, no
-# sound card and no host devices, and with every optional library pointed at
-# deps.mk's copies (pkg-config sees those and nothing else). What is linked
-# into the core is every object ScummVM's Makefile would link into its own
-# program except the null backend's (which holds main() and an OSystem on the
-# computer's clock): scummvm-objs.mk lists them, and the core brings its own
-# OSystem (backend/).
+# sound card and no host devices, and with the retained optional libraries
+# pointed at deps.mk's copies (pkg-config sees those and nothing else). What
+# is linked into the core is every object ScummVM's Makefile would link into
+# its own program except the null backend's (which holds main() and an
+# OSystem on the computer's clock): scummvm-objs.mk lists them, and the core
+# brings its own OSystem (backend/).
 #
-# Engines: ScummVM's default set, plus its two test engines, which the
-# tests run: testbed and playground3d (3D drawing, through each renderer).
-# The published package's build (TEST_ENGINES=no) leaves those two out.
+# GrueVM builds only the Glk engine, with every Glk sub-engine. Every other
+# ScummVM engine and test engine is disabled; detection is limited to Glk so
+# the other engines' detection objects and tables are not linked.
 #
-# OpenGL: desktop OpenGL through GLAD (patch 0002), which the core answers
-# with the Mesa it links (setup-mesa.sh, backend/chimera-gl.cpp). With it
-# come the engines that draw only through OpenGL (colony, twp) and hpl1,
-# whose build asks for OpenGL with shaders although it can draw in software.
+# There is no OpenGL or 3D path in GrueVM. Mesa is not linked and the null
+# backend is configured with OpenGL disabled.
 
 SVM_SRC := $(ROOT)/extern/scummvm
 SVM     := $(B)/scummvm
 
-comma := ,
-SVM_ENGINES := $(if $(filter no,$(TEST_ENGINES)),--disable-engine=testbed$(comma)playground3d,--enable-engine=testbed$(comma)playground3d)
+SVM_ENGINES := --disable-all-engines --enable-engine=glk
 
 # The guest build is a cross build (guest.mk sets SVM_HOST): configure must
 # not try to run what the guest compiler makes, which only runs in the
 # sandbox, or it falls back to the computer's own compiler.
 
 # What ScummVM must not look for on this computer: devices, network, the
-# desktop, the processor's extensions, and the libraries deps.mk does not
-# build.
-SVM_OPTIONS := $(SVM_HOST) --backend=null --enable-release --disable-debug --opengl-mode=gl \
+# desktop, the processor's extensions, and libraries GrueVM does not build.
+SVM_OPTIONS := $(SVM_HOST) --backend=null --enable-release --disable-debug --opengl-mode=none \
+	--disable-detection-full \
 	--disable-alsa --disable-seq-midi --disable-sndio --disable-timidity --disable-opl2lpt --disable-retrowave \
 	--disable-nfm --disable-tremor --disable-mikmod --disable-openmpt --disable-mpcdec --disable-a52 --disable-vpx \
 	--disable-fluidsynth --disable-fluidlite --disable-sonivox --disable-readline --disable-taskbar \
 	--disable-system-dialogs --disable-sdlnet --disable-libcurl --disable-enet --disable-cloud --disable-dlc \
 	--disable-scummvmdlc --disable-updates --disable-libunity --disable-tts --disable-gtk --disable-imgui \
-	--disable-discord \
+	--disable-discord --disable-mt32emu \
+	--disable-ogg --disable-vorbis --disable-flac --disable-faad --disable-mpeg2 --disable-theoradec --disable-gif \
 	--disable-eventrecorder --disable-system-printing --disable-text-console --disable-ext-sse2 \
 	--disable-ext-avx2 --disable-nasm \
-	--with-zlib-prefix=$(DEPS) --with-png-prefix=$(DEPS) --with-jpeg-prefix=$(DEPS) --with-ogg-prefix=$(DEPS) \
-	--with-vorbis-prefix=$(DEPS) --with-flac-prefix=$(DEPS) --with-mad-prefix=$(DEPS) --with-faad-prefix=$(DEPS) \
-	--with-theoradec-prefix=$(DEPS) --with-mpeg2-prefix=$(DEPS) --with-gif-prefix=$(DEPS) \
-	--with-fribidi-prefix=$(DEPS) \
+	--with-zlib-prefix=$(DEPS) --with-png-prefix=$(DEPS) --with-jpeg-prefix=$(DEPS) \
+	--with-mad-prefix=$(DEPS) --with-fribidi-prefix=$(DEPS) \
 	$(SVM_ENGINES)
 
 SVM_ENV := CC="$(CC)" CXX="$(CXX)" LD="$(CXX)" CXXFLAGS="$(SVM_CXXFLAGS)" CPPFLAGS="" LDFLAGS="$(SVM_LDFLAGS)" \
@@ -56,7 +52,14 @@ $(call flags_stamp,$(SVM),$(SVM_ENV) $(SVM_OPTIONS))
 $(SVM)/config.mk: $(SVM)/flags $(DEP_ARCHIVES) $(DEPS)/include.stamp $(PATCH_STAMP)
 	cd $(SVM) && $(SVM_ENV) $(SVM_SRC)/configure $(SVM_OPTIONS) > configure.out 2>&1 || \
 		{ tail -30 $(SVM)/configure.out; echo "ScummVM's configure failed: $(SVM)/config.log" >&2; exit 1; }
-	@grep -q '^#define USE_PNG' $(SVM)/config.h || { echo "configure did not take deps.mk's libraries (see $(SVM)/config.log)" >&2; exit 1; }
+	@grep -q '^ENABLE_GLK = STATIC' $(SVM)/config.mk || { echo "configure did not build the Glk engine (see $(SVM)/config.log)" >&2; exit 1; }
+	@! grep -q '^#define DETECTION_FULL' $(SVM)/config.h || { echo "configure left full engine detection enabled" >&2; exit 1; }
+	@grep -q '^#define USE_FREETYPE2' $(SVM)/config.h || { echo "configure did not take FreeType from deps.mk" >&2; exit 1; }
+	@grep -q '^#define USE_PNG' $(SVM)/config.h || { echo "configure did not take PNG from deps.mk" >&2; exit 1; }
+	@grep -q '^#define USE_JPEG' $(SVM)/config.h || { echo "configure did not take JPEG from deps.mk" >&2; exit 1; }
+	@grep -q '^#define USE_UNP64' $(SVM)/config.h || { echo "configure did not enable Glk's UNP64 dependency" >&2; exit 1; }
+	@grep -q '^#define USE_MAD' $(SVM)/config.h || { echo "configure did not take libmad from deps.mk (Glk MP3 sound)" >&2; exit 1; }
+	@grep -q '^#define USE_FRIBIDI' $(SVM)/config.h || { echo "configure did not take FriBidi from deps.mk" >&2; exit 1; }
 
 # ScummVM's own Makefile builds its objects; scummvm-objs.mk adds the target
 # that stops before its program and writes what would have been linked.

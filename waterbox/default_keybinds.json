@@ -4,7 +4,7 @@
     "the window to the two position axes, its buttons to the buttons. The wheel ships unbound."
   ],
   "AllTrollers": {
-    "ScummVM": {
+    "GrueVM": {
       "Mouse Left Button": "WMouse L",
       "Mouse Right Button": "WMouse R",
       "Mouse Middle Button": "WMouse M",
@@ -114,10 +114,10 @@
     }
   },
   "AllTrollersAutoFire": {
-    "ScummVM": {}
+    "GrueVM": {}
   },
   "AllTrollersAnalog": {
-    "ScummVM": {
+    "GrueVM": {
       "Mouse Position X": {
         "Value": "WMouse X",
         "Mult": 1.0,

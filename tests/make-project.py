@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes a .chimeraProject for a ScummVM game, the way the New Project window
+"""Writes a .chimeraProject for a Glk game in GrueVM, the way the New Project window
 would: the game's pack in its slot, the settings, and an input log in the
 core's own control names. Also writes the input log alone, for chimera-run.
 

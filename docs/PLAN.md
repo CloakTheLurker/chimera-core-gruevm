@@ -685,3 +685,39 @@ screen.
 ## Open, for the owner (2026-11-03)
 
 - **Publishing**: decided by the owner on 2026-11-04 (above).
+
+
+## GrueVM: a Glk-only fork (2026-12-21)
+
+GrueVM is a Glk-only fork of this core, decided by the owner on 2026-12-21:
+distinct name and system id (`GrueVM`, package `gruevm.chimeraCore`), keep
+libmad/MP3 sound, keep all 26 translations and FriBidi, implement TADS 3,
+and accept unsupported/testing Glk games with a log warning rather than a
+blocking modal. `docs/GLK-FORK-PLAN.md` is the plan.
+
+What the first milestone changed in the working tree:
+
+- `waterbox/scummvm.mk` builds only the `glk` engine (`--disable-all-engines
+  --enable-engine=glk`) with `--disable-detection-full`, no OpenGL
+  (`--opengl-mode=none`) and only zlib, libpng, libjpeg-turbo, FreeType,
+  FriBidi and libmad. The configure checks Glk and `fonts.dat`/features.
+- Mesa, `setup-mesa.sh`, `chimera-gl.cpp/h`, the 3D graphics path, the
+  renderer/music/subtitle settings and the MT-32/CM-32L firmware are gone.
+  `gen-config.py` writes the `GrueVM` identity and no settings/firmware;
+  the 26 language tables were regenerated with the 13 remaining keys.
+- `patches/0002-glk-keep-subengines-and-allow-unsupported.patch` removes
+  the `RELEASE_BUILD` guards around TADS and the hidden ADRIFT entries,
+  fixes the TADS engine assignment (upstream called `new` without storing
+  `*engine`), and replaces the unsupported-game modal with a warning log.
+- `tests/fetch-interactive-fiction.sh` fetches Advent (Z-code) and
+  Glulxercise (Glulx), checked by SHA-1. `run-gate.sh` passed 16 checks
+  (Z-code and Glulx native = sandbox with typed input, rerecord/session/
+  turbo, virtual time, clock start, refusals, texts/names). The package is
+  about 54 MB (previously about 121 MB); `core.wbx` is about 90 MB and
+  check-wbx reports no TLS symbols.
+- Still open: TADS 2 is detected and instantiated after the release patch
+  but its ScummVM port crashes in `runexe` because `post_compilation.cpp`
+  has empty `supbif`/`supcont`/`supivoc` stubs; TADS 3 is still the
+  upstream stub. The next milestone is the Gargoyle GPL-2.0-or-later TADS
+  runtime integration described in `docs/GLK-FORK-PLAN.md`, with a test
+  story and the TADS 2/3 gate.
