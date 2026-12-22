@@ -37,12 +37,14 @@ TADS3_CXXFLAGS := -std=c++11 -fno-exceptions -fpermissive -w -DHAVE_CONFIG_H -DP
 	-DGLK -DGLK_TIMERS -DGLK_UNICODE -DTC_TARGET_T3 -DRUNTIME -DVMGLOB_STRUCT \
 	-include $(ROOT)/waterbox/tads3_compat.h $(SVM_CXXFLAGS)
 
-$(B)/tads3/obj/%.o: $(TADS3_DIR)/%.cpp $(ROOT)/waterbox/tads3_compat.h
+# The runtime includes ScummVM's headers, so it needs configure's config.h
+# before it starts: depend on $(SVM)/config.mk, not only on the source.
+$(B)/tads3/obj/%.o: $(TADS3_DIR)/%.cpp $(ROOT)/waterbox/tads3_compat.h $(SVM)/config.mk
 	@mkdir -p $(dir $@)
 	$(QUIET_CXX)$(CXX) $(TADS3_CXXFLAGS) $(TADS3_INCS) -MMD -MF $(@:.o=.d) -c -o $@ $<
 
 TADS3_BRIDGE_OBJ := $(B)/tads3/obj/waterbox/tads3_bridge.o
-$(TADS3_BRIDGE_OBJ): $(ROOT)/waterbox/tads3_bridge.cpp $(ROOT)/waterbox/tads3_compat.h
+$(TADS3_BRIDGE_OBJ): $(ROOT)/waterbox/tads3_bridge.cpp $(ROOT)/waterbox/tads3_compat.h $(SVM)/config.mk
 	@mkdir -p $(dir $@)
 	$(QUIET_CXX)$(CXX) $(TADS3_CXXFLAGS) $(TADS3_INCS) -MMD -MF $(@:.o=.d) -c -o $@ $<
 
