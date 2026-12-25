@@ -14,7 +14,10 @@ this repository's `docs/GLK-FORK-PLAN.md` and `docs/PLAN.md` first.
   engine assignment and logs unsupported/testing Glk games instead of
   showing a modal; `patches/0003` supplies the TADS 2 runtime's built-in
   function and vocabulary setup; `patches/0004` wires TADS 3 to the vendored
-  runtime, adds its OS hooks and fixes `osfacc`'s return convention.
+  runtime, adds its OS hooks and fixes `osfacc`'s return convention;
+  `patches/0005` fixes Quest (trim, empty token, exec), AGT's zero-length
+  `fread`/`fwrite`, JACL's generic game descriptor and Scott Adams Cloak
+  detection.
 - `thirdparty/tads3/` - Gargoyle's TADS 2/3 runner source (GPL-2.0-or-later
   by permission of the TADS author), with `COPYING.Gargoyle`,
   `LICENSE.TXT` and the `charmap/` data, vendored for TADS 3.
@@ -38,9 +41,12 @@ this repository's `docs/GLK-FORK-PLAN.md` and `docs/PLAN.md` first.
   other 25 language tables; all 26 are kept.
 - `waterbox/build-package.sh` makes the one package,
   `build/package/gruevm.chimeraCore`.
-- `tests/fetch-interactive-fiction.sh` downloads the redistributable test
-  games (Advent for Z-code, Glulxercise for Glulx, Ditch Day Drifter for
-  TADS 2 and The Quest of the Golden Banana for TADS 3) into a folder.
+- `tests/fetch-interactive-fiction.sh` downloads the test games into a
+  folder: Advent (Z-code), Glulxercise (Glulx), Ditch Day Drifter (TADS 2),
+  The Quest of the Golden Banana (TADS 3), one freeware game for every
+  other Glk sub-engine, and Cloak of Darkness ports for ADRIFT, Alan 3,
+  Hugo, JACL, Quest, Scott Adams and Z-code. Each source carries its
+  licence record and SHA-1.
 - `tests/` - `run-gate.sh` (native vs sandbox, savestates, turbo, time,
   refusals, texts), `run-frontend.sh` (Chimera headless / window),
   `check-release.sh` (package checks), `check-names.py`,
@@ -71,8 +77,9 @@ There is no test package: the release package is what the tests play.
   (`fonts.dat`) and dependencies; do not weaken those checks.
 - TADS 2 and TADS 3 must stay runnable: `patches/0003`/`0004` and
   `thirdparty/tads3` implement them (owner decision); do not turn TADS 3
-  into a refusal or drop the vendored runtime's licence files. See
-  `docs/GLK-FORK-PLAN.md`.
+  into a refusal or drop the vendored runtime's licence files. Keep the
+  free-game/Cloak-of-Darkness matrix for all 16 Glk sub-engines in
+  `run-gate.sh`; see `docs/GLK-FORK-PLAN.md`.
 - Unsupported/testing Glk games are accepted with a log warning, never with
   a blocking modal dialog during Init.
 - Keep libmad/MP3 and all 26 translations (owner decisions).

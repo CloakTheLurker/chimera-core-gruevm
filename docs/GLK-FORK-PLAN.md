@@ -3,8 +3,10 @@
 Status: work started 2026-12-21. The fork is named **GrueVM**, with a
 distinct core/package identity from upstream ScummVM. This replaces the
 earlier all-engine fork plan. Milestone 1 (Glk-only build, package identity,
-release gating, trimmed backend/deps/settings, Glk gate) and milestone 2
-(TADS 2 repair, TADS 3 runtime, four-game gate) are complete and tested.
+release gating, trimmed backend/deps/settings, Glk gate), milestone 2
+(TADS 2 repair, TADS 3 runtime, four-game gate) and milestone 3 (all 16 Glk
+sub-engines with free games and Cloak of Darkness walkthroughs) are complete
+and tested.
 
 ## Goal
 

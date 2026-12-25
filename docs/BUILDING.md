@@ -27,8 +27,10 @@
   release detection/instantiation, fixes the TADS `*engine` assignment and
   accepts testing/unstable Glk games with a log warning instead of a modal);
   `0003-tads2-runtime-setup.patch` (TADS 2 runtime built-in functions and
-  vocabulary setup); and `0004-tads3-runtime.patch` (TADS 3 engine wiring,
-  TADS 3 OS hooks and the `osfacc` fix).
+  vocabulary setup); `0004-tads3-runtime.patch` (TADS 3 engine wiring,
+  TADS 3 OS hooks and the `osfacc` fix); and
+  `0005-glk-subengine-game-fixes.patch` (Quest, AGT, JACL and Scott Adams
+  fixes found while adding the sub-engine game matrix).
 - `thirdparty/tads3/` is the vendored Gargoyle TADS 2/3 runner source used
   by TADS 3, with its licence files; `waterbox/tads3.mk` builds it beside
   ScummVM. It needs no separate download.
@@ -57,11 +59,13 @@ produces `core.wbx`. `build-package.sh` makes the single release package,
 ## The tests
 
 - `waterbox/run-gate.sh -m <mb> -g <games>`: builds both, then tests
-  Z-code (Advent), Glulx (Glulxercise), TADS 2 (Ditch Day Drifter) and
-  TADS 3 (The Quest of the Golden Banana) with typed input, native vs
-  sandbox, savestates (`--rerecord`, `--session-at`), turbo, stall/clock
-  start, refusals, and texts/names. Without `-g` the game tests say SKIP.
-  Set `CHIMERA_ROOT` for the text-keys check.
+  Z-code (Advent), Glulx (Glulxercise), TADS 2 (Ditch Day Drifter), TADS 3
+  (The Quest of the Golden Banana), and one freeware game for every other
+  Glk sub-engine with typed input, native vs sandbox, savestates
+  (`--rerecord`, `--session-at`), turbo, stall/clock start, refusals, and
+  texts/names. It also plays the Cloak of Darkness ports through their
+  winning walkthroughs. Without `-g` the game tests say SKIP. Set
+  `CHIMERA_ROOT` for the text-keys check.
 - `tests/run-frontend.sh --chimera-root <chimera> -g <games> [--package <file>]`:
   the package through `chimera-run` and through Chimera's window
   (headless); compares the last picture with the native reference, runs

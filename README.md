@@ -10,7 +10,7 @@ It produces `gruevm.chimeraCore` for Chimera's `cores` folder.
 GrueVM has its own core name and system id (`GrueVM`) so it can coexist with
 the general ScummVM core.
 
-## Status (2026-12-21, second milestone)
+## Status (2026-12-24, third milestone)
 
 - Based on ToolAssisted-run/chimera-core-scummvm at `854eb283` and ScummVM
   at `a60993f5` (2026-11-03).
@@ -18,9 +18,12 @@ the general ScummVM core.
   Alan 2, Alan 3, Archetype, Comprehend, Glulx, Hugo, JACL, Level 9,
   Magnetic Scrolls, Quest, Scott Adams, TADS and Z-code. Other engines and
   non-Glk detection tables are not linked.
-- Z-code, Glulx, TADS 2 and TADS 3 games start and accept typed input in
-  native and sandboxed builds; the Glk gate passes 20 checks, including
-  savestates, turbo, virtual time, clock start and the TADS runs.
+- All 16 Glk sub-engines are exercised in native and sandboxed builds:
+  Z-code, Glulx, TADS 2, TADS 3, ADRIFT, AdvSys, AGT, Alan 2, Alan 3,
+  Archetype, Comprehend, Hugo, JACL, Level 9, Magnetic Scrolls, Quest and
+  Scott Adams. The Glk gate passes 60 checks, including savestates, turbo,
+  virtual time, clock start, every freeware game and Cloak of Darkness
+  winning walkthroughs for the seven engines that have a port.
 - TADS 2 is repaired by `patches/0003-tads2-runtime-setup.patch` (the
   runtime's built-in function table and vocabulary setup, ported from
   Gargoyle) and runs Ditch Day Drifter. TADS 3 is a real runtime: the
@@ -29,6 +32,12 @@ the general ScummVM core.
   Glk and OS layer by `waterbox/tads3_bridge.cpp`,
   `waterbox/tads3_compat.h` and `patches/0004-tads3-runtime.patch`; it
   runs The Quest of the Golden Banana.
+- Tests fetch one freely distributable or freeware game per sub-engine and
+  Cloak of Darkness ports (ADRIFT, Alan 3, Hugo, JACL, Quest, Scott Adams
+  and the Z-code original), with their licences, sources and SHA-1s
+  recorded in `tests/fetch-interactive-fiction.sh`. Patch 0005 fixes the
+  Quest property/trim/empty-token/exec bugs, AGT's zero-length `fread`,
+  JACL's generic game name and the Scott Adams Cloak detection entry.
 - TADS 2 release gating is opened and testing/unsupported Glk games are
   allowed with a log warning instead of a modal dialog.
 - The published package is about 55 MB (the previous all-engine core was

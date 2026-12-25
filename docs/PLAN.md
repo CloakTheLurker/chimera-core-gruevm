@@ -758,3 +758,33 @@ What the first milestone changed in the working tree:
   `check-wbx` reports no TLS symbols, no `%fs` accesses and nothing below
   `rsp`. The package carries both Gargoyle's GPL copy and the upstream
   TADS 3 source licence.
+
+
+## GrueVM milestone 3: all 16 Glk sub-engines and Cloak of Darkness (2026-12-24)
+
+- `tests/fetch-interactive-fiction.sh` now fetches a free/freeware game for
+  every Glk sub-engine and Cloak of Darkness ports, with licence records and
+  SHA-1s: Cloak of Darkness for ADRIFT, Alan 3, Hugo, JACL, Quest, Scott
+  Adams and Z-code; Busted! (AdvSys, freeware); A Bloody Life (AGT,
+  freeware); Closet (Alan 2, freeware); The Gorreven Papers (Archetype,
+  freeware); Transylvania (Comprehend, free distribution permitted by the
+  rights holder via IF Archive's `games/pc/penguin`); Colossal Adventure
+  (Level 9, from Level 9 Computing's public Apache-2.0 archive); and
+  dMagnetic's `minitest.mag`/`minitest.gfx` (Magnetic Scrolls, BSD-2-Clause).
+  Existing Z-code (Advent), Glulx (Glulxercise), TADS 2 (Ditch Day Drifter)
+  and TADS 3 (Golden Banana) tests remain.
+- `patches/0005-glk-subengine-game-fixes.patch` fixes the engine bugs the
+  new games exposed: Quest's `String::trim()` was a copy (property values
+  kept leading spaces), its preprocessor indexed an empty token, and its
+  `exec` branch used `substr(0, -1)` when there was no semicolon; AGT's
+  `fread`/`fwrite` divided by zero on zero-size reads/writes; JACL had no
+  generic descriptor, so unknown games were mislabelled as The Bloody Guns;
+  and Scott Adams needed a detection entry for Sam Trenholme's Cloak port.
+- `waterbox/run-gate.sh` passes 60 checks: the four existing games, 13 more
+  sub-engine smoke tests (native = sandbox with typed input, and an idle
+  comparison), and seven Cloak of Darkness winning walkthroughs (ADRIFT,
+  Alan 3, Hugo, JACL, Quest, Scott Adams and Z-code; native = sandbox and
+  different from an idle run). `GATE_MAX_PRESS` is raised to 256 for the
+  longer walkthrough input schedules. Verified locally that every Cloak
+  walkthrough reaches its win message; the JACL port also prints an
+  `unknown command "endgame"` line from its 2.4.8 library but completes.

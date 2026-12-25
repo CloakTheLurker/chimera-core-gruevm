@@ -1,0 +1,105 @@
+diff --git a/engines/glk/agt/util.cpp b/engines/glk/agt/util.cpp
+index 144551f0..368b6846 100644
+--- a/engines/glk/agt/util.cpp
++++ b/engines/glk/agt/util.cpp
+@@ -355,6 +355,8 @@ int fseek(genfile stream, long int offset, int whence) {
+ }
+ 
+ size_t fread(void *ptr, size_t size, size_t nmemb, genfile stream) {
++	if (size == 0 || nmemb == 0)
++		return 0;
+ 	Common::SeekableReadStream *rs = dynamic_cast<Common::SeekableReadStream *>(stream);
+ 	assert(rs);
+ 	size_t bytesRead = rs->read(ptr, size * nmemb);
+@@ -362,6 +364,8 @@ size_t fread(void *ptr, size_t size, size_t nmemb, genfile stream) {
+ }
+ 
+ size_t fwrite(const void *ptr, size_t size, size_t nmemb, genfile stream) {
++	if (size == 0 || nmemb == 0)
++		return 0;
+ 	Common::WriteStream *ws = dynamic_cast<Common::WriteStream *>(stream);
+ 	assert(ws);
+ 	size_t bytesWritten = ws->write(ptr, size * nmemb);
+diff --git a/engines/glk/jacl/detection_tables.h b/engines/glk/jacl/detection_tables.h
+index ce4bca2f..5286771c 100644
+--- a/engines/glk/jacl/detection_tables.h
++++ b/engines/glk/jacl/detection_tables.h
+@@ -26,6 +26,7 @@ namespace Glk {
+ namespace JACL {
+ 
+ const PlainGameDescriptor JACL_GAME_LIST[] = {
++	{ "jacl", "JACL IF Game" },
+ 	{ "bloodyguns", "The Bloody Guns" },
+ 	{ "eldor", "The Curse of Eldor" },		// Competition 96
+ 	{ "prisonbreak", "Prisoner Break" },
+diff --git a/engines/glk/quest/geas_runner.cpp b/engines/glk/quest/geas_runner.cpp
+index f4553510..8c3e370d 100644
+--- a/engines/glk/quest/geas_runner.cpp
++++ b/engines/glk/quest/geas_runner.cpp
+@@ -2151,7 +2151,7 @@ void geas_implementation::run_script(String s, String &rv) {
+ 			}
+ 		} else {
+ 			//run_command (trim (tok.substr (0, index)), true, false);
+-			try_match(trim(tok.substr(0, index)), true, false);
++			try_match(trim(tok), true, false);
+ 		}
+ 		return;
+ 	}
+diff --git a/engines/glk/quest/read_file.cpp b/engines/glk/quest/read_file.cpp
+index f86439d1..03ca9105 100644
+--- a/engines/glk/quest/read_file.cpp
++++ b/engines/glk/quest/read_file.cpp
+@@ -849,12 +849,16 @@ bool preprocess(Common::Array<String> v, String fname, Common::Array<String> &rv
+ 		else if (!in_text_block) {
+ 			//cerr << "  checking...\n";
+ 			uint start_ch = 0, end_ch = 0;
+-			while (start_ch < v[line].size())
+-				if (next_token(v[line], start_ch, end_ch)[0] == '\'') {
++			while (start_ch < v[line].size()) {
++				String ctoken = next_token(v[line], start_ch, end_ch);
++				if (ctoken.empty())
++					break;
++				if (ctoken[0] == '\'') {
+ 					v[line] = v[line].substr(0, start_ch);
+ 					//cerr << "  abbreviating to '" << v[line] << "'\n";
+ 					break;
+ 				}
++			}
+ 		}
+ 	}
+ 	//cerr << "Done with pass 2!" << endl;
+diff --git a/engines/glk/quest/string.h b/engines/glk/quest/string.h
+index eabeab6d..d67369eb 100644
+--- a/engines/glk/quest/string.h
++++ b/engines/glk/quest/string.h
+@@ -79,7 +79,7 @@ public:
+ 
+ 	String trim() const {
+ 		String result = *this;
+-		static_cast<Common::String>(result).trim();
++		static_cast<Common::String &>(result).trim();
+ 		return result;
+ 	}
+ };
+diff --git a/engines/glk/scott/detection_tables.h b/engines/glk/scott/detection_tables.h
+index 9b8e0bcb..038d45c7 100644
+--- a/engines/glk/scott/detection_tables.h
++++ b/engines/glk/scott/detection_tables.h
+@@ -107,6 +107,7 @@ const PlainGameDescriptor SCOTT_GAME_LIST[] = {
+ 	{ "seasofblood",	   "Seas Of Blood" },
+ 	{ "supergran",		   "Super Gran" },
+ 	{ "ghostking",		   "Ghost King" },
++	{ "scottcloak",		   "Cloak of Darkness" },
+ 
+ 	{ nullptr, nullptr }
+ };
+@@ -284,6 +285,9 @@ const GlkDetectionEntry SCOTT_GAMES[] = {
+ 	DT_ENTRYP1("nessy",				"TI99/4A", "49d3b3402c49f947577a14f8588f0dcd", 11392, Common::kPlatformTI994),
+ 	DT_ENTRYP1("travelling",		"TI99/4A", "1f2624be91a256901e555f4d49b09f85", 11648, Common::kPlatformTI994),
+ 
++	// Homebrew games in ScottFree format
++	DT_ENTRY0("scottcloak", "ee2bc4b6015173154f8b7d094fea6652", 2883),
++
+ 	DT_END_MARKER
+ };
+ 

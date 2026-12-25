@@ -52,7 +52,7 @@ struct gate_core
 	const uint8_t *(*savedata_buffer)(int32_t i);
 };
 
-#define GATE_MAX_PRESS 64
+#define GATE_MAX_PRESS 256
 #define GATE_MAX_SHOTS 64
 
 struct gate_press { long at, len; char tokens[256]; };

@@ -4,7 +4,9 @@
 #
 # The test games are freely redistributable interactive-fiction games from
 # tests/fetch-interactive-fiction.sh: Advent (Z-code), Glulxercise (Glulx),
-# Ditch Day Drifter (TADS 2) and The Quest of the Golden Banana (TADS 3).
+# Ditch Day Drifter (TADS 2), The Quest of the Golden Banana (TADS 3), one
+# freeware game for each of the other Glk sub-engines, and Cloak of Darkness
+# ports (with full winning walkthroughs) for the engines that have one.
 # Without -g (or SCUMMVM_GAMES) the game tests say SKIP and why.
 #
 # usage: run-gate.sh -m <miniBox checkout> [-g <game folder>]
@@ -148,6 +150,98 @@ for kind in tads2 tads3; do
 		skip "glk:$kind: no $zipname in the game folder"
 	fi
 done
+
+# ---------------------------------------------------------------- Glk sub-engines
+# One freeware game per Glk sub-engine not already covered above. The
+# games with Cloak of Darkness ports also have a winning-walkthrough test
+# below; these smoke tests type "look" (or Enter for Magnetic Moon's
+# minitest) and compare native against sandbox and idle against input.
+echo "== Glk sub-engines"
+while IFS='|' read -r id zipname label; do
+	[ -n "$id" ] || continue
+	if zip="$(game_zip "$zipname")"; then
+		mkwork "eng-$id" "$zip"
+		both "$id" "eng-$id" 180 "${type_look[@]}"
+		same "glk:$id" "$work/$id.n.txt" "$work/$id.w.txt" "$label, 180 frames with 'look' typed: native = sandbox"
+		"$native" "$work/eng-$id" --frames 180 > "$work/$id-idle.txt" 2> /dev/null
+		differ "glk:input:$id" "$work/$id-idle.txt" "$work/$id.n.txt" "typing changes the $id run"
+	else
+		skip "glk:$id: no $zipname in the game folder"
+	fi
+done <<'EOF'
+advsys|advsys.zip|Busted! (AdvSys)
+adrift|adrift.zip|Cloak of Darkness (ADRIFT)
+alan2|alan2.zip|Closet (Alan 2)
+alan3|alan3.zip|Cloak of Darkness (Alan 3)
+archetype|archetype.zip|The Gorreven Papers (Archetype)
+comprehend|comprehend.zip|Transylvania (Comprehend)
+hugo|hugo.zip|Cloak of Darkness (Hugo)
+jacl|jacl.zip|Cloak of Darkness (JACL)
+level9|level9.zip|Colossal Adventure (Level 9)
+quest|quest.zip|Cloak of Darkness (Quest)
+scott|scott.zip|Cloak of Darkness (Scott Adams)
+EOF
+
+if zip="$(game_zip agt.zip)"; then
+	echo "== A Bloody Life (AGT)"
+	mkwork eng-agt "$zip"
+	agt_wake=(--press 40:KeyEnter:1 --press 60:KeyEnter:1 --press 80:KeyEnter:1 --press 100:KeyEnter:1 --press 120:KeyEnter:1)
+	agt_look=(--press 160:KeyL:1 --press 162:KeyO:1 --press 164:KeyO:1 --press 166:KeyK:1 --press 168:KeyEnter:1)
+	both agt eng-agt 260 "${agt_wake[@]}" "${agt_look[@]}"
+	same glk:agt "$work/agt.n.txt" "$work/agt.w.txt" "A Bloody Life (AGT), 260 frames with 'look' typed: native = sandbox"
+	"$native" "$work/eng-agt" --frames 260 "${agt_wake[@]}" > "$work/agt-idle.txt" 2> /dev/null
+	differ glk:input:agt "$work/agt-idle.txt" "$work/agt.n.txt" "typing changes the agt run"
+else
+	skip "glk:agt: no agt.zip in the game folder"
+fi
+
+if zip="$(game_zip magnetic.zip)"; then
+	echo "== dMagnetic minitest (Magnetic Scrolls)"
+	mkwork eng-magnetic "$zip"
+	both magnetic eng-magnetic 180 --press 30:KeyEnter:1
+	same glk:magnetic "$work/magnetic.n.txt" "$work/magnetic.w.txt" "dMagnetic minitest (Magnetic Scrolls), 180 frames with Enter pressed: native = sandbox"
+	"$native" "$work/eng-magnetic" --frames 180 > "$work/magnetic-idle.txt" 2> /dev/null
+	differ glk:input:magnetic "$work/magnetic-idle.txt" "$work/magnetic.n.txt" "pressing Enter changes the magnetic run"
+else
+	skip "glk:magnetic: no magnetic.zip in the game folder"
+fi
+
+# ---------------------------------------------------------------- Cloak of Darkness
+# Every fetched Cloak of Darkness port is played through its winning
+# walkthrough (Foyer -> west -> remove/drop/hang the cloak -> east -> south
+# -> read message), comparing native against sandbox and against an idle run.
+echo "== Cloak of Darkness"
+cloak_run() { # cloak_run <id> <zip> <label> <start> <step> <gap> <frames> <command...>
+	local id="$1" zipname="$2" label="$3" start="$4" step="$5" gap="$6" frames="$7"
+	shift 7
+	if ! zip="$(game_zip "$zipname")"; then
+		skip "glk:cloak:$id: no $zipname in the game folder"
+		return
+	fi
+	mkwork "cloak-$id" "$zip"
+	local args=() frame="$start" cmd c k i
+	for cmd in "$@"; do
+		for ((i = 0; i < ${#cmd}; i++)); do
+			c="${cmd:$i:1}"
+			if [ "$c" = " " ]; then k=KeySpace; else k="Key${c^^}"; fi
+			args+=(--press "$frame:$k:1")
+			frame=$((frame + step))
+		done
+		args+=(--press "$frame:KeyEnter:1")
+		frame=$((frame + gap))
+	done
+	both "cloak-$id" "cloak-$id" "$frames" "${args[@]}"
+	same "glk:cloak:$id" "$work/cloak-$id.n.txt" "$work/cloak-$id.w.txt" "$label winning walkthrough: native = sandbox"
+	"$native" "$work/cloak-$id" --frames "$frames" > "$work/cloak-$id-idle.txt" 2> /dev/null
+	differ "glk:cloak:input:$id" "$work/cloak-$id-idle.txt" "$work/cloak-$id.n.txt" "Cloak walkthrough changes the $label run"
+}
+cloak_run adrift adrift.zip "Cloak of Darkness (ADRIFT)" 90 2 25 450 west "remove cloak" "put cloak on hook" east south "read message"
+cloak_run alan3 alan3.zip "Cloak of Darkness (Alan 3)" 90 2 25 450 west "remove cloak" "put cloak on hook" east south "read message"
+cloak_run hugo hugo.zip "Cloak of Darkness (Hugo)" 90 2 25 450 west "remove cloak" "put cloak on hook" east south "read message"
+cloak_run jacl jacl.zip "Cloak of Darkness (JACL)" 90 2 25 500 west "take off cloak" "hang it on the hook" east south "read message"
+cloak_run quest quest.zip "Cloak of Darkness (Quest)" 90 2 25 450 west "put cloak on hook" east south "read message"
+cloak_run scott scott.zip "Cloak of Darkness (Scott Adams)" 90 2 25 450 west "drop cloak" east south "read message"
+cloak_run zcode zcode-cloak.zip "Cloak of Darkness (Z-code)" 90 2 25 450 west "remove cloak" "put cloak on hook" east south "read message"
 
 # ---------------------------------------------------------------- refusals
 echo "== refusals"
