@@ -123,15 +123,15 @@ echo "fetch-interactive-fiction: banana.zip"
 
 # Cloak of Darkness ports.
 fetch_zip adrift.zip c4543ca353934d66c4ae5eb5b7c26e2ce28e8ce0 \
-	https://mipmip.org/IFrescue/rf/adrift/images/adrift.zip cloak.taf
+	https://www.mipmip.org/IFrescue/rf/adrift/images/adrift.zip cloak.taf
 fetch_zip alan3.zip 65d4e551e1e9c247630e95fe7859845fc1d9f27f \
-	https://mipmip.org/IFrescue/rf/alan/images/alan.zip cloakv3.a3c
+	https://www.mipmip.org/IFrescue/rf/alan/images/alan.zip cloakv3.a3c
 fetch_zip hugo.zip 186e300c5a3aaf05187ccd457ba314439801078a \
-	https://mipmip.org/IFrescue/rf/hugo/images/hugo.zip cloak.hex
+	https://www.mipmip.org/IFrescue/rf/hugo/images/hugo.zip cloak.hex
 fetch_zip quest.zip 63ac89dc5152b2a2a3ccdf5515f7512b8e8abcf3 \
-	https://mipmip.org/IFrescue/rf/quest/images/quest.zip cloak.asl
+	https://www.mipmip.org/IFrescue/rf/quest/images/quest.zip cloak.asl
 fetch_zip zcode-cloak.zip 1eb2e8eebed776cee4ce73726fda8368d4fce19a \
-	https://mipmip.org/IFrescue/rf/inform/images/inform.zip Cloak.z5
+	https://www.mipmip.org/IFrescue/rf/inform/images/inform.zip Cloak.z5
 
 # JACL Cloak: inline the JACL 2.4.8 verbs library and normalise line endings,
 # as JACL's own preprocessor does.
