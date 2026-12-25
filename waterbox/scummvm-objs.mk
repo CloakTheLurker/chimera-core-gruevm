@@ -37,7 +37,8 @@ chimera-objs: link.stamp
 	@printf '%s\n' $(LIBS) > libs.txt.new
 	@printf '%s\n' $(CORE_OBJS) > core-objs.txt.new
 	@printf '%s\n' $(DIST_FILES_ENGINEDATA) $(DIST_FILES_ENGINEDATA_BIG) $(DIST_FILES_THEMES) \
-		$(addprefix shaders/=,$(DIST_FILES_SHADERS)) > datafiles.txt.new
+		$(addprefix shaders/=,$(DIST_FILES_SHADERS)) \
+		charmap/=$(CHIMERA_DIR)/../thirdparty/tads3/charmap/cmaplib.t3r > datafiles.txt.new
 	@for f in objs libs core-objs datafiles; do cmp -s $$f.txt.new $$f.txt || mv $$f.txt.new $$f.txt; rm -f $$f.txt.new; done
 
 .PHONY: chimera-objs

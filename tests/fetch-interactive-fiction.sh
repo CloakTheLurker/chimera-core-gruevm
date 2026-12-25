@@ -13,6 +13,9 @@
 #   banana.zip       The Quest of the Golden Banana, the TADS 3 Tour Guide
 #                    sample game by Eric Eve (freeware; IFDB:
 #                    https://ifdb.org/viewgame?id=t0fqtq0u3uc327nq)
+#   blighted.zip     Blighted Isle, version 2, a full-length TADS 3 game by
+#                    Eric Eve and the larger TADS 3 test story (freeware;
+#                    IFDB: https://ifdb.org/viewgame?id=9s66qxkt22kq5wv9)
 #   adrift.zip       Cloak of Darkness, ADRIFT 3.9 port by Campbell Wild
 #   alan3.zip        Cloak of Darkness, Alan 3 port by Thomas Nilsson
 #   hugo.zip         Cloak of Darkness, Hugo port by John Menichelli and
@@ -120,6 +123,12 @@ echo "fetch-interactive-fiction: ditchday.zip"
 get "$dest/banana.zip" b9dc00ffc47b0aac0db3b237e3349a09e0d8e772 \
 	https://ifarchive.org/if-archive/games/tads/banana.zip
 echo "fetch-interactive-fiction: banana.zip"
+
+# TADS 3: Blighted Isle, a full-length game with more objects and parser
+# rules than the Tour Guide's sample story.
+get "$dest/blighted.zip" d8902c2618e1fb26c82129bc023969de6539c48c \
+	https://ifarchive.org/if-archive/games/tads/Blighted.zip
+echo "fetch-interactive-fiction: blighted.zip"
 
 # Cloak of Darkness ports.
 fetch_zip adrift.zip c4543ca353934d66c4ae5eb5b7c26e2ce28e8ce0 \

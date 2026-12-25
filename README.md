@@ -10,7 +10,7 @@ It produces `gruevm.chimeraCore` for Chimera's `cores` folder.
 GrueVM has its own core name and system id (`GrueVM`) so it can coexist with
 the general ScummVM core.
 
-## Status (2026-12-25, fourth milestone)
+## Status (2026-12-25, fifth milestone)
 
 - Based on ToolAssisted-run/chimera-core-scummvm at `854eb283` and ScummVM
   at `a60993f5` (2026-11-03).
@@ -21,25 +21,31 @@ the general ScummVM core.
 - All 16 Glk sub-engines are exercised in native and sandboxed builds:
   Z-code, Glulx, TADS 2, TADS 3, ADRIFT, AdvSys, AGT, Alan 2, Alan 3,
   Archetype, Comprehend, Hugo, JACL, Level 9, Magnetic Scrolls, Quest and
-  Scott Adams. The Glk gate passes 67 checks, including savestates, turbo,
+  Scott Adams. The Glk gate passes 85 checks, including savestates, turbo,
   virtual time, clock start, every freeware game, Cloak of Darkness winning
-  walkthroughs for the seven engines that have a port, and input/graphics
-  coverage: line editing with Backspace, Delete and Left/Right arrows,
+  walkthroughs for the seven engines that have a port, input/graphics
+  coverage (line editing with Backspace, Delete and Left/Right arrows,
   Shift punctuation, CapsLock, mouse click-drag selection and wheel
   scrolling, plus a graphical Glk story (Transylvania) checking coloured
-  pictures, image windows and text/font pixels.
+  pictures, image windows and text/font pixels), TADS 2/3 in-game and menu
+  saves and restores, the bundled TADS 3 character map and an external
+  TADS 3 `.3r0` resource, and the larger TADS 3 story Blighted Isle.
 - TADS 2 is repaired by `patches/0003-tads2-runtime-setup.patch` (the
   runtime's built-in function table and vocabulary setup, ported from
   Gargoyle) and runs Ditch Day Drifter. TADS 3 is a real runtime: the
   Gargoyle TADS 2/3 runner is vendored under `thirdparty/tads3/` with its
-  licence files, compiled by `waterbox/tads3.mk` and bridged to ScummVM's
-  Glk and OS layer by `waterbox/tads3_bridge.cpp`,
+  licence files and `charmap/cmaplib.t3r`, compiled by `waterbox/tads3.mk`
+  and bridged to ScummVM's Glk and OS layer by `waterbox/tads3_bridge.cpp`,
   `waterbox/tads3_compat.h` and `patches/0004-tads3-runtime.patch`; it
-  runs The Quest of the Golden Banana.
-- Tests fetch one freely distributable or freeware game per sub-engine and
+  runs The Quest of the Golden Banana and Blighted Isle. TADS 2 and TADS 3
+  save and restore work both in-game through the Glk save chooser and
+  through the global menu (`readSaveData`/`writeGameData` in
+  `patches/0006-tads-saves-and-resources.patch`).
+- Tests fetch one freely distributable or freeware game per sub-engine,
   Cloak of Darkness ports (ADRIFT, Alan 3, Hugo, JACL, Quest, Scott Adams
-  and the Z-code original), with their licences, sources and SHA-1s
-  recorded in `tests/fetch-interactive-fiction.sh`. Patch 0005 fixes the
+  and the Z-code original), and Blighted Isle (freeware) as the larger
+  TADS 3 story, with their licences, sources and SHA-1s recorded in
+  `tests/fetch-interactive-fiction.sh`. Patch 0005 fixes the
   Quest property/trim/empty-token/exec bugs, AGT's zero-length `fread`,
   JACL's generic game name and the Scott Adams Cloak detection entry.
 - TADS 2 release gating is opened and testing/unsupported Glk games are
@@ -81,5 +87,6 @@ GPL-3.0-or-later, as ScummVM is. The built core is distributed under the
 GPL-3.0-or-later. It uses zlib, libpng, libjpeg-turbo, FreeType, FriBidi and
 libmad, each under its own licence, and vendors Gargoyle's TADS 2/3 runner
 under `thirdparty/tads3/` (GPL-2.0-or-later by permission of the TADS
-author, with the upstream TADS 3 source licence kept beside it). Every
-licence text travels with the package. See [LICENSE](LICENSE).
+author, with the upstream TADS 3 source licence kept beside it and the
+TADS 3 character map library `charmap/cmaplib.t3r` courtesy of Ilya Goz).
+Every licence text travels with the package. See [LICENSE](LICENSE).

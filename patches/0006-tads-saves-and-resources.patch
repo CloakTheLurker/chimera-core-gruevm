@@ -1,0 +1,883 @@
+diff --git a/engines/glk/events.cpp b/engines/glk/events.cpp
+--- a/engines/glk/events.cpp
++++ b/engines/glk/events.cpp
+@@ -124,6 +124,11 @@
+ 	if (!polled) {
+ 		while (!g_vm->shouldQuit() && _currentEvent->type == evtype_None && !isTimerExpired()) {
+ 			pollEvents();
++			Window *focus = g_vm->_windows->getFocusWindow();
++			Common::String pending;
++			if (focus && (focus->_lineRequest || focus->_lineRequestUni)
++			    && g_vm->takePendingLoadCommand(pending))
++				g_vm->_windows->injectLineInput(pending);
+ 			g_system->delayMillis(10);
+ 
+ 			dispatchEvent(*_currentEvent, polled);
+diff --git a/engines/glk/glk.h b/engines/glk/glk.h
+--- a/engines/glk/glk.h
++++ b/engines/glk/glk.h
+@@ -135,6 +135,11 @@
+ 	~GlkEngine() override;
+ 
+ 	/**
++	 * A pending load that must be delivered as input to the game.
++	 */
++	virtual bool takePendingLoadCommand(Common::String &cmd) { return false; }
++
++	/**
+ 	 * Returns true if a savegame can be loaded
+ 	 */
+ 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+diff --git a/engines/glk/metaengine.cpp b/engines/glk/metaengine.cpp
+--- a/engines/glk/metaengine.cpp
++++ b/engines/glk/metaengine.cpp
+@@ -228,8 +228,9 @@
+ 
+ 			if (in) {
+ 				Common::String saveName;
+-				if (Glk::QuetzalReader::getSavegameDescription(in, saveName))
+-					saveList.push_back(SaveStateDescriptor(this, slot, saveName));
++				if (!Glk::QuetzalReader::getSavegameDescription(in, saveName) || saveName.empty())
++					saveName = _("Saved game");
++				saveList.push_back(SaveStateDescriptor(this, slot, saveName));
+ 
+ 				delete in;
+ 			}
+@@ -262,8 +263,10 @@
+ 		delete in;
+ 	}
+ 
+-	if (result)
++	if (result && !ssd.getDescription().empty())
+ 		return ssd;
++	if (g_system->getSavefileManager()->exists(filename))
++		return SaveStateDescriptor(this, slot, _("Saved game"));
+ 
+ 	return SaveStateDescriptor();
+ }
+diff --git a/engines/glk/streams.cpp b/engines/glk/streams.cpp
+--- a/engines/glk/streams.cpp
++++ b/engines/glk/streams.cpp
+@@ -1435,7 +1435,7 @@
+ frefid_t Streams::createByPrompt(uint usage, FileMode fmode, uint rock) {
+ 	switch (usage & fileusage_TypeMask) {
+ 	case fileusage_SavedGame: {
+-		if (fmode == filemode_Write) {
++		if (fmode == filemode_Write || fmode == filemode_ReadWrite) {
+ 			// Select a savegame slot
+ 			GUI::SaveLoadChooser dialog(true);
+ 
+@@ -1472,6 +1472,7 @@
+ frefid_t Streams::createRef(int slot, const Common::String &desc, uint usage, uint rock) {
+ 	frefid_t fref = new FileReference();
+ 	fref->_slotNumber = slot;
++	fref->_filename = g_vm->getSaveName(slot);
+ 	fref->_description = desc;
+ 	fref->_textMode = ((usage & fileusage_TextMode) != 0);
+ 	fref->_fileType = (FileUsage)(usage & fileusage_TypeMask);
+diff --git a/engines/glk/tads/os_frob_tads.cpp b/engines/glk/tads/os_frob_tads.cpp
+--- a/engines/glk/tads/os_frob_tads.cpp
++++ b/engines/glk/tads/os_frob_tads.cpp
+@@ -20,27 +20,255 @@
+  */
+ 
+ #include "glk/tads/os_frob_tads.h"
++#include "common/array.h"
+ #include "common/file.h"
+-#include "common/memstream.h"
+ 
+ namespace Glk {
+ namespace TADS {
+ 
++/* A save file held in memory until it is committed through the save manager.
++ * TADS opens saved games and data files for reading and writing at random
++ * positions (its saved-state writer seeks back over the file to fill in a
++ * checksum), which ScummVM's write-only save streams cannot do. */
++class TadsBufferedFile final : public Common::SeekableReadStream, public Common::SeekableWriteStream {
++public:
++	TadsBufferedFile(const Common::String &saveName, bool commit)
++		: _saveName(saveName), _commit(commit), _pos(0), _dirty(false),
++		  _err(false), _eos(false), _finalized(false) {}
++
++	~TadsBufferedFile() override {
++		finalize();
++	}
++
++	bool loadExisting(const char *fname) {
++		Common::SaveFileManager *mgr = g_system->getSavefileManager();
++		if (mgr->exists(fname)) {
++			Common::InSaveFile *in = mgr->openForLoading(fname);
++			if (!in)
++				return false;
++			readAll(in);
++			delete in;
++			return true;
++		}
++		Common::File f;
++		if (f.open(fname)) {
++			readAll(&f);
++			return true;
++		}
++		return false;
++	}
++
++	uint32 read(void *dataPtr, uint32 dataSize) override {
++		if (dataSize == 0)
++			return 0;
++		if (_pos >= _buf.size()) {
++			_eos = true;
++			return 0;
++		}
++		uint32 avail = (uint32)(_buf.size() - _pos);
++		uint32 n = MIN(dataSize, avail);
++		memcpy(dataPtr, _buf.data() + _pos, n);
++		_pos += n;
++		if (n < dataSize)
++			_eos = true;
++		return n;
++	}
++
++	uint32 write(const void *dataPtr, uint32 dataSize) override {
++		if (dataSize == 0)
++			return 0;
++		uint64 end = (uint64)_pos + dataSize;
++		if (end > 0xFFFFFFFFu) {
++			_err = true;
++			return 0;
++		}
++		uint32 newSize = (uint32)end;
++		if (newSize > _buf.size()) {
++			uint32 oldSize = _buf.size();
++			_buf.resize(newSize);
++			memset(_buf.data() + oldSize, 0, newSize - oldSize);
++		}
++		memcpy(_buf.data() + _pos, dataPtr, dataSize);
++		_pos = newSize;
++		_dirty = true;
++		_eos = false;
++		return dataSize;
++	}
++
++	bool seek(int64 offset, int whence) override {
++		int64 base;
++		switch (whence) {
++		case SEEK_SET: base = 0; break;
++		case SEEK_CUR: base = _pos; break;
++		case SEEK_END: base = _buf.size(); break;
++		default: return false;
++		}
++		int64 to = base + offset;
++		if (to < 0 || to > 0xFFFFFFFFLL)
++			return false;
++		_pos = (uint32)to;
++		_eos = false;
++		return true;
++	}
++
++	int64 pos() const override { return _pos; }
++	int64 size() const override { return _buf.size(); }
++	bool eos() const override { return _eos; }
++	bool err() const override { return _err; }
++	void clearErr() override { _err = false; _eos = false; }
++
++	bool flush() override {
++		if (!_commit || !_dirty || _finalized)
++			return !_err;
++		Common::OutSaveFile *out = g_system->getSavefileManager()->openForSaving(_saveName, false);
++		if (!out) {
++			_err = true;
++			return false;
++		}
++		bool ok = true;
++		if (!_buf.empty() && out->write(_buf.data(), _buf.size()) != _buf.size())
++			ok = false;
++		out->flush();
++		out->finalize();
++		if (out->err())
++			ok = false;
++		delete out;
++		if (!ok) {
++			_err = true;
++			return false;
++		}
++		_dirty = false;
++		return true;
++	}
++
++	void finalize() override {
++		if (_finalized)
++			return;
++		flush();
++		_finalized = true;
++	}
++
++	const byte *bytes() const { return _buf.data(); }
++
++	TadsBufferedFile *clone(bool commit) const {
++		TadsBufferedFile *copy = new TadsBufferedFile(_saveName, commit);
++		copy->_buf = _buf;
++		copy->_pos = _pos;
++		return copy;
++	}
++
++private:
++	void readAll(Common::SeekableReadStream *in) {
++		int64 total = in->size();
++		if (total <= 0)
++			return;
++		_buf.resize((uint32)total);
++		if (in->read(_buf.data(), (uint32)total) != (uint32)total)
++			_err = true;
++	}
++
++	Common::String _saveName;
++	Common::Array<byte> _buf;
++	bool _commit;
++	uint32 _pos;
++	bool _dirty;
++	bool _err;
++	bool _eos;
++	bool _finalized;
++};
++
++static Common::Array<byte> g_pendingRestoreData;
++static Common::String g_pendingRestoreName;
++static int g_pendingRestoreAttempts = 0;
++
++int tads3SchedulePendingRestore(const byte *data, uint32 size) {
++	if (!data || size == 0)
++		return -1;
++	g_pendingRestoreData.clear();
++	g_pendingRestoreData.resize(size);
++	memcpy(g_pendingRestoreData.data(), data, size);
++	g_pendingRestoreName = "gruevm-tads-state.tmp";
++	g_pendingRestoreAttempts = 0;
++	return 0;
++}
++
++bool tads3TakePendingRestoreCommand(char *buf, size_t bufSize) {
++	if (g_pendingRestoreName.empty())
++		return false;
++	if (++g_pendingRestoreAttempts > 16) {
++		g_pendingRestoreData.clear();
++		g_pendingRestoreName.clear();
++		return false;
++	}
++	Common::strlcpy(buf, "restore", bufSize);
++	return true;
++}
++
++bool tads3TakePendingRestoreName(char *buf, size_t bufSize) {
++	if (g_pendingRestoreName.empty())
++		return false;
++	Common::strlcpy(buf, g_pendingRestoreName.c_str(), bufSize);
++	return true;
++}
++
++static bool tadsSaveExists(const char *fname) {
++	if (Common::File::exists(fname))
++		return true;
++	if (!g_pendingRestoreName.empty() && g_pendingRestoreName == fname)
++		return true;
++	return g_system->getSavefileManager()->exists(Common::String(fname));
++}
++
+ static osfildef *openForReading(const char *fname) {
++	if (!g_pendingRestoreName.empty() && g_pendingRestoreName == fname
++	    && !g_pendingRestoreData.empty()) {
++		osfildef *f = tadsCreateMemoryFile(g_pendingRestoreData.data(),
++			(uint32)g_pendingRestoreData.size());
++		g_pendingRestoreData.clear();
++		g_pendingRestoreName.clear();
++		g_pendingRestoreAttempts = 0;
++		return f;
++	}
+ 	Common::File f;
+ 	if (f.open(fname))
+ 		return f.readStream(f.size());
+ 
+-	Common::InSaveFile *save = g_system->getSavefileManager()->openForLoading(fname);
+-	return save;
++	return g_system->getSavefileManager()->openForLoading(fname);
+ }
+ 
+ static osfildef *openForWriting(const char *fname) {
+-	return g_system->getSavefileManager()->openForSaving(fname, false);
++	return new TadsBufferedFile(fname, true);
++}
++
++static osfildef *openForReadWrite(const char *fname, bool truncate) {
++	TadsBufferedFile *f = new TadsBufferedFile(fname, true);
++	if (!truncate)
++		f->loadExisting(fname);
++	return f;
++}
++
++osfildef *tadsCreateMemoryFile(const void *data, uint32 size) {
++	TadsBufferedFile *f = new TadsBufferedFile(Common::String(), false);
++	if (data && size)
++		f->write(data, size);
++	f->seek(0, SEEK_SET);
++	return f;
++}
++
++const byte *tadsMemoryFileData(osfildef *fp, uint32 *size) {
++	TadsBufferedFile *f = dynamic_cast<TadsBufferedFile *>(fp);
++	if (!f) {
++		if (size)
++			*size = 0;
++		return nullptr;
++	}
++	if (size)
++		*size = (uint32)f->size();
++	return f->bytes();
+ }
+ 
+ int osfacc(const char *fname) {
+-	return Common::File::exists(fname) ? 0 : -1;
++	return tadsSaveExists(fname) ? 0 : -1;
+ }
+ 
+ osfildef *osfoprt(const char *fname, os_filetype_t typ) {
+@@ -56,13 +284,11 @@
+ }
+ 
+ osfildef *osfoprwt(const char *fname, os_filetype_t typ) {
+-	warning("ScummVM files can't be opened for both reading and writing simultaneously");
+-	return openForWriting(fname);
++	return openForReadWrite(fname, false);
+ }
+ 
+ osfildef *osfoprwtt(const char *fname, os_filetype_t typ) {
+-	warning("ScummVM files can't be opened for both reading and writing simultaneously");
+-	return openForWriting(fname);
++	return openForReadWrite(fname, true);
+ }
+ 
+ osfildef *osfopwb(const char *fname, os_filetype_t typ) {
+@@ -82,18 +308,22 @@
+ }
+ 
+ osfildef *osfoprwb(const char *fname, os_filetype_t typ) {
+-	warning("ScummVM files can't be opened for both reading and writing simultaneously");
+-	return openForWriting(fname);
++	return openForReadWrite(fname, false);
+ }
+ 
+ osfildef *osfoprwtb(const char *fname, os_filetype_t typ) {
+-	warning("ScummVM files can't be opened for both reading and writing simultaneously");
+-	return openForWriting(fname);
++	return openForReadWrite(fname, true);
+ }
+ 
+ osfildef *osfdup(osfildef *orig, const char *mode) {
++	if (TadsBufferedFile *bf = dynamic_cast<TadsBufferedFile *>(orig)) {
++		bool writable = mode && (strchr(mode, '+') || mode[0] == 'w');
++		return bf->clone(writable);
++	}
+ 	Common::SeekableReadStream *rs = dynamic_cast<Common::SeekableReadStream *>(orig);
+-	int32 currPos = rs->pos();
++	if (!rs)
++		return nullptr;
++	int64 currPos = rs->pos();
+ 
+ 	rs->seek(0);
+ 	osfildef *result = rs->readStream(rs->size());
+@@ -130,8 +360,7 @@
+ }
+ 
+ void os_fprint(osfildef *fp, const char *str, size_t len) {
+-	Common::String s(str, str + MIN(len, strlen(str)));
+-	dynamic_cast<Common::WriteStream *>(fp)->write(s.c_str(), s.size());
++	dynamic_cast<Common::WriteStream *>(fp)->write(str, len);
+ }
+ 
+ int osfwb(osfildef *fp, const void *buf, size_t bufl) {
+@@ -139,7 +368,8 @@
+ }
+ 
+ int osfflush(osfildef *fp) {
+-	return dynamic_cast<Common::WriteStream *>(fp)->flush() ? 0 : 1;
++	Common::WriteStream *ws = dynamic_cast<Common::WriteStream *>(fp);
++	return !ws || ws->flush() ? 0 : 1;
+ }
+ 
+ int osfgetc(osfildef *fp) {
+@@ -160,7 +390,7 @@
+ }
+ 
+ int osfseek(osfildef *fp, long pos, int mode) {
+-	return dynamic_cast<Common::SeekableReadStream *>(fp)->seek(pos, mode);
++	return dynamic_cast<Common::SeekableReadStream *>(fp)->seek(pos, mode) ? 0 : -1;
+ }
+ 
+ void osfcls(osfildef *fp) {
+@@ -168,11 +398,11 @@
+ }
+ 
+ int osfdel(const char *fname) {
+-	return g_system->getSavefileManager()->removeSavefile(fname) ? 0 : 1;
++	return g_system->getSavefileManager()->removeSavefile(fname) ? 0 : -1;
+ }
+ 
+ int os_rename_file(const char *oldname, const char *newname) {
+-	return g_system->getSavefileManager()->renameSavefile(oldname, newname);
++	return g_system->getSavefileManager()->renameSavefile(oldname, newname, false) ? 0 : -1;
+ }
+ 
+ 
+@@ -188,8 +418,8 @@
+ }
+ 
+ osfildef *os_create_tempfile(const char *fname, char *buf) {
+-	Common::strcpy_s(buf, OSFNMAX, "tmpfile");
+-	return new Common::MemoryReadWriteStream(DisposeAfterUse::YES);
++	Common::strcpy_s(buf, OSFNMAX, fname ? fname : "tmpfile");
++	return new TadsBufferedFile(buf, false);
+ }
+ 
+ int osfdel_temp(const char *fname) {
+@@ -227,17 +457,29 @@
+ 
+ /* ------------------------------------------------------------------------ */
+ 
++static void appendExtension(char *fname, const char *ext) {
++	if (!ext || !*ext)
++		return;
++	if (*ext != '.')
++		Common::strcat_s(fname, OSFNMAX, ".");
++	Common::strcat_s(fname, OSFNMAX, ext);
++}
++
+ void os_defext(char *fname, const char *ext) {
+-	if (!strchr(fname, '.'))
+-		Common::strcat_s(fname, OSFNMAX, ext);
++	const char *slash = strrchr(fname, '/');
++	const char *base = slash ? slash + 1 : fname;
++	if (!strchr(base, '.'))
++		appendExtension(fname, ext);
+ }
+ 
+ void os_addext(char *fname, const char *ext) {
+-	Common::strcat_s(fname, OSFNMAX, ext);
++	appendExtension(fname, ext);
+ }
+ 
+ void os_remext(char *fname) {
+-	char *p = strchr(fname, '.');
++	const char *slash = strrchr(fname, '/');
++	char *base = (char *)(slash ? slash + 1 : fname);
++	char *p = strrchr(base, '.');
+ 	if (p)
+ 		*p = '\0';
+ }
+@@ -247,15 +489,27 @@
+ }
+ 
+ const char *os_get_root_name(const char *buf) {
+-	return buf;
++	const char *slash = buf ? strrchr(buf, '/') : nullptr;
++	return slash ? slash + 1 : (buf ? buf : "");
+ }
+ 
+ bool os_is_file_absolute(const char *fname) {
+-	return false;
++	return fname && fname[0] == '/';
+ }
+ 
+ void os_get_path_name(char *pathbuf, size_t pathbuflen, const char *fname) {
+-	pathbuf[0] = '\0';
++	if (!pathbuf || pathbuflen == 0)
++		return;
++	const char *slash = fname ? strrchr(fname, '/') : nullptr;
++	if (slash) {
++		size_t n = (size_t)(slash - fname + 1);
++		if (n >= pathbuflen)
++			n = pathbuflen - 1;
++		memcpy(pathbuf, fname, n);
++		pathbuf[n] = '\0';
++	} else {
++		Common::strcpy_s(pathbuf, pathbuflen, "/game");
++	}
+ }
+ 
+ void os_build_full_path(char *fullpathbuf, size_t fullpathbuflen,
+@@ -282,9 +536,17 @@
+ 
+ bool os_is_file_in_dir(const char *filename, const char *path,
+ 	bool include_subdirs, bool match_self) {
+-	assert(!include_subdirs && !match_self);
+-
+-	return Common::File::exists(filename);
++	(void)include_subdirs;
++	(void)match_self;
++	if (!filename || !*filename)
++		return false;
++	if (path && *path && strcmp(filename, path) != 0) {
++		size_t plen = strlen(path);
++		if (strncmp(filename, path, plen) != 0 ||
++		    (filename[plen] != '\0' && filename[plen] != '/' && path[plen - 1] != '/'))
++			return false;
++	}
++	return tadsSaveExists(filename);
+ }
+ 
+ } // End of namespace TADS
+diff --git a/engines/glk/tads/os_frob_tads.h b/engines/glk/tads/os_frob_tads.h
+--- a/engines/glk/tads/os_frob_tads.h
++++ b/engines/glk/tads/os_frob_tads.h
+@@ -145,7 +145,6 @@
+  * use the no-macro versions, so these definitions should always be set
+  * as shown below. */
+ #define OS_MCM_NO_MACRO
+-#define ERR_NO_MACRO
+ 
+ /* These values are used for the "mode" parameter of osfseek() to
+  * indicate where to seek in the file. */
+@@ -1194,6 +1193,10 @@
+ 					const char *src_url);
+ 
+ 
++/* Memory-backed file for the TADS save-state wrapper. */
++osfildef *tadsCreateMemoryFile(const void *data = nullptr, uint32 size = 0);
++const byte *tadsMemoryFileData(osfildef *fp, uint32 *size);
++
+ } // End of namespace TADS
+ } // End of namespace Glk
+ 
+diff --git a/engines/glk/tads/os_glk.cpp b/engines/glk/tads/os_glk.cpp
+--- a/engines/glk/tads/os_glk.cpp
++++ b/engines/glk/tads/os_glk.cpp
+@@ -43,9 +43,9 @@
+ uint statusfg;
+ uint statusbg;
+ 
+-int G_os_pagelength;
+-int G_os_linewidth;
+-int G_os_moremode;
++int G_os_pagelength = 24;
++int G_os_linewidth = 80;
++int G_os_moremode = 1;
+ char G_os_gamename[OSFNMAX];
+ 
+ /* ------------------------------------------------------------------------ */
+@@ -512,12 +512,22 @@
+  *   file type.  If OSFTUNK is specified, it means that no filtering
+  *   should be performed, and no default suffix should be applied.
+  */
++extern bool tads3TakePendingRestoreName(char *buf, size_t bufSize);
++
+ int os_askfile(const char *prompt, char *fname_buf, int fname_buf_len,
+ 			   int prompt_type, os_filetype_t file_type)
+ {
+ 	frefid_t fileref;
+ 	uint gprompt, gusage;
+ 
++	if (prompt_type == OS_AFP_OPEN) {
++		char pending[OSFNMAX];
++		if (tads3TakePendingRestoreName(pending, sizeof(pending))) {
++			Common::strlcpy(fname_buf, pending, fname_buf_len);
++			return OS_AFE_SUCCESS;
++		}
++	}
++
+ 	if (prompt_type == OS_AFP_OPEN)
+ 		gprompt = filemode_Read;
+ 	else
+diff --git a/engines/glk/tads/tads2/error_handling.h b/engines/glk/tads/tads2/error_handling.h
+--- a/engines/glk/tads/tads2/error_handling.h
++++ b/engines/glk/tads/tads2/error_handling.h
+@@ -62,6 +62,15 @@
+ #include "glk/tads/tads2/lib.h"
+ #include "glk/tads/os_frob_tads.h"
+ 
++/* TADS 2 uses setjmp/longjmp for its runtime error frames. */
++#ifdef setjmp
++#undef setjmp
++#endif
++#ifdef longjmp
++#undef longjmp
++#endif
++#include <setjmp.h>
++
+ namespace Glk {
+ namespace TADS {
+ namespace TADS2 {
+@@ -82,6 +91,7 @@
+ 	char           errfac[ERRFACMAX+1];        /* facility of current error */
+ 	erradef        erraav[10];                      /* parameters for error */
+ 	int            erraac;                   /* count of parameters in argc */
++	jmp_buf        errbuf;           /* jump buffer for current error frame */
+ };
+ 
+ #define ERRBUFSIZ 512
+@@ -115,7 +125,7 @@
+ #define ERRBEGIN(ctx) \
+   { \
+ 	errdef fr_; \
+-	if (1 /*(fr_.errcode = setjmp(fr_.errbuf)) == 0 */) \
++	if ((fr_.errcode = setjmp(fr_.errbuf)) == 0) \
+ 	{ \
+ 	  fr_.errprv = (ctx)->errcxptr; \
+ 	  (ctx)->errcxptr = &fr_;
+diff --git a/engines/glk/tads/tads.cpp b/engines/glk/tads/tads.cpp
+--- a/engines/glk/tads/tads.cpp
++++ b/engines/glk/tads/tads.cpp
+@@ -21,11 +21,24 @@
+ 
+ #include "glk/tads/tads.h"
+ #include "glk/tads/os_glk.h"
++#include "glk/tads/tads2/vocabulary.h"
++#include "glk/tads/tads2/file_io.h"
+ #include "common/config-manager.h"
++#include "common/savefile.h"
++#include "common/system.h"
++
++extern "C" int gruevm_tads3_save_state(const char *filename);
+ 
+ namespace Glk {
+ namespace TADS {
+ 
++namespace TADS2 {
++extern voccxdef *main_voc_ctx;
++}
++
++extern int tads3SchedulePendingRestore(const byte *data, uint32 size);
++extern bool tads3TakePendingRestoreCommand(char *buf, size_t bufSize);
++
+ TADS *g_vm;
+ 
+ TADS::TADS(OSystem *syst, const GlkGameDescription &gameDesc) : GlkAPI(syst, gameDesc) {
+@@ -41,14 +54,105 @@
+ 	return GlkAPI::hasFeature(f);
+ }
+ 
++static const char *kTadsStateTempName = "gruevm-tads-state.tmp";
++
++static bool copyStreamToSave(Common::SeekableReadStream *rs, const char *name) {
++	Common::OutSaveFile *out = g_system->getSavefileManager()->openForSaving(name, false);
++	if (!out)
++		return false;
++	byte buf[8192];
++	bool ok = true;
++	for (;;) {
++		uint32 n = rs->read(buf, sizeof(buf));
++		if (n == 0) {
++			if (rs->err())
++				ok = false;
++			break;
++		}
++		if (out->write(buf, n) != n) {
++			ok = false;
++			break;
++		}
++	}
++	out->flush();
++	out->finalize();
++	if (out->err())
++		ok = false;
++	delete out;
++	return ok;
++}
++
++static bool copySaveToStream(const char *name, Common::WriteStream *ws) {
++	Common::InSaveFile *in = g_system->getSavefileManager()->openForLoading(name);
++	if (!in)
++		return false;
++	byte buf[8192];
++	bool ok = true;
++	for (;;) {
++		uint32 n = in->read(buf, sizeof(buf));
++		if (n == 0) {
++			if (in->err())
++				ok = false;
++			break;
++		}
++		if (ws->write(buf, n) != n) {
++			ok = false;
++			break;
++		}
++	}
++	delete in;
++	return ok && !ws->err();
++}
++
+ Common::Error TADS::readSaveData(Common::SeekableReadStream *rs) {
+-	// TODO
+-	return Common::kReadingFailed;
++	bool ok = false;
++	if (getInterpreterType() == INTERPRETER_TADS2) {
++		if (!copyStreamToSave(rs, kTadsStateTempName)) {
++			g_system->getSavefileManager()->removeSavefile(kTadsStateTempName);
++			return Common::kReadingFailed;
++		}
++		if (TADS2::main_voc_ctx) {
++			char fname[OSFNMAX];
++			Common::strlcpy(fname, kTadsStateTempName, sizeof(fname));
++			ok = TADS2::fiorso(TADS2::main_voc_ctx, fname) == FIORSO_SUCCESS;
++		}
++		g_system->getSavefileManager()->removeSavefile(kTadsStateTempName);
++	} else if (getInterpreterType() == INTERPRETER_TADS3) {
++		if (rs->size() > 0 && rs->size() <= 64 * 1024 * 1024) {
++			Common::Array<byte> data;
++			data.resize((uint32)rs->size());
++			if (rs->read(data.data(), (uint32)data.size()) == data.size())
++				ok = tads3SchedulePendingRestore(data.data(), (uint32)data.size()) == 0;
++		}
++	}
++	return ok ? Common::kNoError : Common::kReadingFailed;
+ }
+ 
+ Common::Error TADS::writeGameData(Common::WriteStream *ws) {
+-	// TODO
+-	return Common::kWritingFailed;
++	bool ok = false;
++	if (getInterpreterType() == INTERPRETER_TADS2) {
++		if (TADS2::main_voc_ctx) {
++			char fname[OSFNMAX];
++			Common::strlcpy(fname, kTadsStateTempName, sizeof(fname));
++			ok = TADS2::fiosav(TADS2::main_voc_ctx, fname, nullptr) == 0;
++		}
++	} else if (getInterpreterType() == INTERPRETER_TADS3) {
++		ok = gruevm_tads3_save_state(kTadsStateTempName) == 0;
++	}
++	if (ok)
++		ok = copySaveToStream(kTadsStateTempName, ws);
++	g_system->getSavefileManager()->removeSavefile(kTadsStateTempName);
++	return ok ? Common::kNoError : Common::kWritingFailed;
++}
++
++bool TADS::takePendingLoadCommand(Common::String &cmd) {
++	if (getInterpreterType() != INTERPRETER_TADS3)
++		return false;
++	char buf[256];
++	if (!tads3TakePendingRestoreCommand(buf, sizeof(buf)))
++		return false;
++	cmd = buf;
++	return true;
+ }
+ 
+ } // End of namespace TADS
+diff --git a/engines/glk/tads/tads.h b/engines/glk/tads/tads.h
+--- a/engines/glk/tads/tads.h
++++ b/engines/glk/tads/tads.h
+@@ -62,6 +62,12 @@
+ 	 * in the Quetzal save file that will be created
+ 	 */
+ 	Common::Error writeGameData(Common::WriteStream *ws) override;
++
++	/**
++	 * If a TADS 3 menu load is waiting for a line-input prompt, fill in the
++	 * synthetic RESTORE command to feed to the game.
++	 */
++	bool takePendingLoadCommand(Common::String &cmd) override;
+ };
+ 
+ extern TADS *g_vm;
+diff --git a/engines/glk/windows.cpp b/engines/glk/windows.cpp
+--- a/engines/glk/windows.cpp
++++ b/engines/glk/windows.cpp
+@@ -405,6 +405,12 @@
+ 		g_vm->quitGame();
+ }
+ 
++bool Windows::injectLineInput(const Common::String &text) {
++	if (!_focusWin)
++		return false;
++	return _focusWin->injectLineInput(text);
++}
++
+ void Windows::inputHandleClick(const Point &pos) {
+ 	if (_rootWin)
+ 		_rootWin->click(pos);
+diff --git a/engines/glk/windows.h b/engines/glk/windows.h
+--- a/engines/glk/windows.h
++++ b/engines/glk/windows.h
+@@ -205,6 +205,11 @@
+ 	void inputHandleKey(uint key);
+ 
+ 	/**
++	 * Feed a complete line to the focused window's pending line request.
++	 */
++	bool injectLineInput(const Common::String &text);
++
++	/**
+ 	 * Handle mouse clicks
+ 	 */
+ 	void inputHandleClick(const Point &pos);
+@@ -522,6 +527,11 @@
+ 	virtual void cancelLineEvent(Event *ev);
+ 
+ 	/**
++	 * Feed a complete line to a pending line request without user input.
++	 */
++	virtual bool injectLineInput(const Common::String &text) { return false; }
++
++	/**
+ 	 * Cancel a character event
+ 	 */
+ 	virtual void cancelCharEvent() {}
+diff --git a/engines/glk/window_text_buffer.cpp b/engines/glk/window_text_buffer.cpp
+--- a/engines/glk/window_text_buffer.cpp
++++ b/engines/glk/window_text_buffer.cpp
+@@ -741,6 +741,48 @@
+ 	_windows->inputGuessFocus();
+ }
+ 
++bool TextBufferWindow::injectLineInput(const Common::String &text) {
++	if ((!_lineRequest && !_lineRequestUni) || !_inBuf || text.empty())
++		return false;
++
++	bool unicode = _lineRequestUni;
++	void *inbuf = _inBuf;
++	int inmax = _inMax;
++	gidispatch_rock_t inarrayrock = _inArrayRock;
++	int len = (int)text.size();
++	if (len > inmax)
++		len = inmax;
++
++	if (!unicode) {
++		memcpy(inbuf, text.c_str(), len);
++	} else {
++		uint32 *dst = (uint32 *)inbuf;
++		for (int i = 0; i < len; ++i)
++			dst[i] = (byte)text[i];
++	}
++
++	_attr = _origAttr;
++	_lineRequest = false;
++	_lineRequestUni = false;
++	if (_lineTerminators) {
++		delete[] _lineTerminators;
++		_lineTerminators = nullptr;
++	}
++	_inBuf = nullptr;
++	_inMax = 0;
++	if (_echoLineInput)
++		putCharUni('\n');
++	else {
++		_numChars = (int)_inFence;
++		touch(0);
++	}
++	if (g_vm->gli_unregister_arr)
++		(*g_vm->gli_unregister_arr)(inbuf, inmax, unicode ? "&+#!Iu" : "&+#!Cn", inarrayrock);
++
++	g_vm->_events->store(evtype_LineInput, this, len, 0);
++	return true;
++}
++
+ void TextBufferWindow::cancelLineEvent(Event *ev) {
+ 	gidispatch_rock_t inarrayrock;
+ 	int ix;
+diff --git a/engines/glk/window_text_buffer.h b/engines/glk/window_text_buffer.h
+--- a/engines/glk/window_text_buffer.h
++++ b/engines/glk/window_text_buffer.h
+@@ -149,6 +149,8 @@
+ 
+ 	int acceptScroll(uint arg);
+ 
++	bool injectLineInput(const Common::String &text) override;
++
+ 	uint drawPicture(const Common::String &image, uint align, uint scaled, uint width, uint height);
+ 
+ 	/**

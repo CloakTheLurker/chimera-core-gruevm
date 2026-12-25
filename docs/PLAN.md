@@ -807,3 +807,47 @@ What the first milestone changed in the working tree:
   CGA picture decoding, image window, fonts and text buffer together.
 - Gate: 67 passed, 0 failed, 0 skipped (60 previous plus edit, mouse,
   wheel, punctuation, punctuation-vs-slash, CapsLock and graphics).
+
+
+## GrueVM milestone 5: TADS saves, resources and a larger TADS 3 game (2026-12-25)
+
+- TADS 2 and TADS 3 now implement `readSaveData` and `writeGameData` in
+  `engines/glk/tads/tads.cpp` instead of failing. A memory-backed seekable
+  file layer (`TadsBufferedFile` in `os_frob_tads.cpp`) gives the TADS
+  runtimes the random-access save streams they need while committing
+  through ScummVM's `SaveFileManager`. In-game TADS 2 (`fiosav`/`fiorso`)
+  and TADS 3 (`CVmSaveFile`) saves written through the Glk save chooser are
+  native TADS files; the menu saves wrap the same native state in Quetzal
+  `UMem` chunks. Native TADS saves are listed by Glk's save chooser with
+  the generic "Saved game" fallback.
+- TADS 3 menu load replays `restore` as a synthetic line input once the
+  menu closes; `os_askfile` answers the game's restore file prompt from
+  the pending state, so adv3 runs its own `PostRestoreObject` handling
+  (banners, input state and transient output streams) before the restored
+  game continues. Plain in-game restore continues to use the TADS dialog
+  directly. The Glk `Streams`/`GlkMetaEngine` save-slot fixes make the
+  chooser and slot names work for both paths.
+- TADS 2 runtime text fixes (`G_os_linewidth`, `G_os_pagelength`,
+  `G_os_moremode`) and real `setjmp`/`longjmp` error frames keep Ditch Day
+  Drifter's parser and wording working through its startup pages.
+- `.t3r` resources: `thirdparty/tads3/charmap/cmaplib.t3r` (SHA-1
+  `72bc5a70391c2a104c38075886bd1c3f0ad9d05e`, from Gargoyle's TADS 3
+  tree, courtesy of Ilya Goz) is bundled under `charmap/cmaplib.t3r` in
+  the engine-data archive. `os_defext`/`os_addext` now add the dot and
+  only replace basename extensions, so the runtime loads
+  `charmap/asc7dflt.tcm` from that library and finds external game
+  resources such as `Banana.3r0` in the game zip. Verified by opening them
+  through the Glk archive and by a gate run of Golden Banana with a
+  `Banana.3r0` resource in its zip.
+- `tests/fetch-interactive-fiction.sh` adds `blighted.zip` (Blighted Isle,
+  version 2, by Eric Eve; freeware per IFDB, SHA-1
+  `d8902c2618e1fb26c82129bc023969de6539c48c`), a full-length TADS 3 game.
+- Gate adds 18 checks: TADS 2/3 menu save, menu load into a fresh game,
+  in-game save and restore through the file chooser, same-process menu
+  save/load, a progressed-state menu load, saved-file format checks, the
+  bundled `cmaplib.t3r`, an external `.3r0` resource, and Blighted Isle
+  with typed input and the idle comparison. The suite passes 85 checks,
+  and the bundled-licence note now records `charmap/cmaplib.t3r`. Broken
+  on purpose once by making the pending TADS 3 menu-restore input return
+  nothing: `glk:tads3:menu-load-state` failed (84 passed, 1 failed);
+  restored, all 85 pass. Frontend tests 5/5, release checks 3/3.

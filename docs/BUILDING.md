@@ -28,9 +28,13 @@
   accepts testing/unstable Glk games with a log warning instead of a modal);
   `0003-tads2-runtime-setup.patch` (TADS 2 runtime built-in functions and
   vocabulary setup); `0004-tads3-runtime.patch` (TADS 3 engine wiring,
-  TADS 3 OS hooks and the `osfacc` fix); and
+  TADS 3 OS hooks and the `osfacc` fix);
   `0005-glk-subengine-game-fixes.patch` (Quest, AGT, JACL and Scott Adams
-  fixes found while adding the sub-engine game matrix).
+  fixes found while adding the sub-engine game matrix); and
+  `0006-tads-saves-and-resources.patch` (TADS 2/3 saves and save dialogs,
+  the TADS 3 menu save/load path, the memory-backed TADS file layer,
+  filename/extension and charset resource fixes, and the Glk line-input
+  hook used to replay a menu load through the game's own restore action).
 - `thirdparty/tads3/` is the vendored Gargoyle TADS 2/3 runner source used
   by TADS 3, with its licence files; `waterbox/tads3.mk` builds it beside
   ScummVM. It needs no separate download.
@@ -60,15 +64,18 @@ produces `core.wbx`. `build-package.sh` makes the single release package,
 
 - `waterbox/run-gate.sh -m <mb> -g <games>`: builds both, then tests
   Z-code (Advent), Glulx (Glulxercise), TADS 2 (Ditch Day Drifter), TADS 3
-  (The Quest of the Golden Banana), and one freeware game for every other
-  Glk sub-engine with typed input, native vs sandbox, savestates
-  (`--rerecord`, `--session-at`), turbo, stall/clock start, refusals, and
-  texts/names. It also plays the Cloak of Darkness ports through their
-  winning walkthroughs, checks line editing (Backspace/Delete/arrows),
-  Shift punctuation, CapsLock, mouse click-drag selection and wheel
-  scrolling, and checks that the graphical Comprehend story (Transylvania)
-  draws coloured picture and bright text/font pixels. Without `-g` the
-  game tests say SKIP. Set `CHIMERA_ROOT` for the text-keys check.
+  (The Quest of the Golden Banana and Blighted Isle), and one freeware game
+  for every other Glk sub-engine with typed input, native vs sandbox,
+  savestates (`--rerecord`, `--session-at`), turbo, stall/clock start,
+  refusals, and texts/names. It also checks TADS 2/3 in-game save and
+  restore through the Glk save chooser, global-menu save and load,
+  save-file formats, the bundled `charmap/cmaplib.t3r` and an external
+  `.3r0` resource, plays the Cloak of Darkness ports through their winning
+  walkthroughs, checks line editing (Backspace/Delete/arrows), Shift
+  punctuation, CapsLock, mouse click-drag selection and wheel scrolling,
+  and checks that the graphical Comprehend story (Transylvania) draws
+  coloured picture and bright text/font pixels. Without `-g` the game
+  tests say SKIP. Set `CHIMERA_ROOT` for the text-keys check.
 - `tests/run-frontend.sh --chimera-root <chimera> -g <games> [--package <file>]`:
   the package through `chimera-run` and through Chimera's window
   (headless); compares the last picture with the native reference, runs

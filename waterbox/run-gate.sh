@@ -94,12 +94,43 @@ same_and_differs() { # same_and_differs <test> <run.n> <run.w> <other.n> <what>
 		fail "$1: $5 (native/sandbox differ, or the click did not change the run)"
 	fi
 }
+same_tail_differs() { # same_tail_differs <test> <run.n> <run.w> <other.n> <what>
+	digests "$2" > "$2.d"
+	digests "$3" > "$3.d"
+	local ta tb
+	ta="$(value "$2" tailVideoHash)"
+	tb="$(value "$4" tailVideoHash)"
+	if grep -q '^frames=' "$2.d" && cmp -s "$2.d" "$3.d" && [ -n "$ta" ] && [ -n "$tb" ] && [ "$ta" != "$tb" ]; then
+		pass "$1: $5"
+	else
+		fail "$1: $5 (native/sandbox differ, or the final screen is the same)"
+	fi
+}
 value() { grep -E "^$2=" "$1" | head -1 | sed "s/^$2=//"; }
 mkwork() { # mkwork <dir> <game zip>
 	mkdir -p "$work/$1"
 	cp "$2" "$work/$1/game.zip"
 	printf '{"game":["game.zip"]}' > "$work/$1/slots"
 	printf '{}' > "$work/$1/settings"
+}
+mkwork_savedata() { # mkwork_savedata <dir> <game zip> <savedata zip>
+	mkwork "$1" "$2"
+	cp "$3" "$work/$1/savedata.zip"
+	printf '{"game":["game.zip"],"savedata":["savedata.zip"]}' > "$work/$1/slots"
+}
+zip_savedata() { # zip_savedata <folder> <out zip> <save name>
+	python3 - "$1" "$2" "$3" <<'PY'
+import os, sys, zipfile
+folder, out, name = sys.argv[1:4]
+with zipfile.ZipFile(out, "w") as z:
+    z.write(os.path.join(folder, name), name)
+PY
+}
+both_save() { # both_save <name> <dir> <frames> <options...>: both runs, savedata exported to separate folders
+	local name="$1" dir="$2" frames="$3"; shift 3
+	mkdir -p "$work/$name.n" "$work/$name.w"
+	"$native" "$work/$dir" --frames "$frames" "$@" --savedata-out "$work/$name.n" > "$work/$name.n.txt" 2> "$work/$name.n.err"
+	"$wbx" "$core" "$work/$dir" --frames "$frames" "$@" --savedata-out "$work/$name.w" > "$work/$name.w.txt" 2> "$work/$name.w.err"
 }
 both() { # both <name> <dir> <frames> <options...>: n.txt and w.txt in <dir>
 	local name="$1" dir="$2" frames="$3"; shift 3
@@ -172,6 +203,168 @@ for kind in tads2 tads3; do
 		skip "glk:$kind: no $zipname in the game folder"
 	fi
 done
+
+# TADS save and restore through the Glk save chooser and the global menu.
+echo "== TADS saves"
+menu_t3_save=(--press 100:KeyLeftCtrl,KeyF5:2 --press 160:X=32768,Y=28672,MouseLeftButton:1 --press 260:X=10240,Y=11796,MouseLeftButton:1 --press 320:X=58573,Y=58982,MouseLeftButton:1)
+menu_t3_load=(--press 100:KeyLeftCtrl,KeyF5:2 --press 160:X=32768,Y=24248,MouseLeftButton:1 --press 260:X=10240,Y=11796,MouseLeftButton:1 --press 320:X=58573,Y=58982,MouseLeftButton:1)
+menu_t3_load_same=(--press 450:KeyLeftCtrl,KeyF5:2 --press 500:X=32768,Y=24248,MouseLeftButton:1 --press 600:X=10240,Y=8192,MouseLeftButton:1 --press 660:X=58573,Y=58982,MouseLeftButton:1)
+tads2_start=()
+f=40
+for i in 1 2 3 4 5 6 7 8; do
+	tads2_start+=(--press "$f:KeyEnter:1")
+	f=$((f + 30))
+done
+tads2_start+=(--press 300:KeyLeftCtrl,KeyF5:2)
+tads2_menu_save=("${tads2_start[@]}" --press 360:X=32768,Y=28672,MouseLeftButton:1 --press 460:X=10240,Y=11796,MouseLeftButton:1 --press 520:X=58573,Y=58982,MouseLeftButton:1)
+tads2_menu_load=("${tads2_start[@]}" --press 360:X=32768,Y=24248,MouseLeftButton:1 --press 460:X=10240,Y=11796,MouseLeftButton:1 --press 520:X=58573,Y=58982,MouseLeftButton:1)
+
+if zip="$(game_zip banana.zip)"; then
+	mkwork t3ms "$zip"
+	both_save t3ms t3ms 500 "${menu_t3_save[@]}"
+	same glk:tads3:menu-save "$work/t3ms.n.txt" "$work/t3ms.w.txt" "TADS 3 menu save: native = sandbox and the same saved state size"
+	if [ -s "$work/t3ms.n/goldenbanana.001" ] && [ -s "$work/t3ms.w/goldenbanana.001" ] &&
+	   [ "$(head -c 4 "$work/t3ms.n/goldenbanana.001")" = FORM ] &&
+	   [ "$(head -c 4 "$work/t3ms.w/goldenbanana.001")" = FORM ]; then
+		pass "glk:tads3:menu-save-file: both saved a Quetzal file with the TADS 3 state ($(wc -c < "$work/t3ms.n/goldenbanana.001") bytes)"
+	else
+		fail "glk:tads3:menu-save-file: the saved state file is missing or not a Quetzal save"
+	fi
+	zip_savedata "$work/t3ms.n" "$work/t3ms-save.zip" goldenbanana.001
+	mkwork_savedata t3ml "$zip" "$work/t3ms-save.zip"
+	both t3ml t3ml 700 "${menu_t3_load[@]}" --press 500:KeyL:1 --press 510:KeyO:1 --press 520:KeyO:1 --press 530:KeyK:1 --press 540:KeyEnter:1
+	mkwork t3ref "$zip"
+	"$native" "$work/t3ref" --frames 700 --press 500:KeyL:1 --press 510:KeyO:1 --press 520:KeyO:1 --press 530:KeyK:1 --press 540:KeyEnter:1 > "$work/t3-ref.txt" 2> /dev/null
+	same_and_differs glk:tads3:menu-load "$work/t3ml.n.txt" "$work/t3ml.w.txt" "$work/t3-ref.txt" \
+		"TADS 3 menu load into a fresh game, then look: native = sandbox, and the restored run differs from a fresh look"
+
+	# The same menu load from a progressed state must show the restored
+	# state, not the load-time fresh room.
+	mkwork t3ps "$zip"
+	mkdir -p "$work/t3ps-out"
+	"$native" "$work/t3ps" --frames 600 --press 60:KeyE:1 --press 70:KeyA:1 --press 80:KeyS:1 --press 90:KeyT:1 --press 100:KeyEnter:1 \
+		--press 200:KeyLeftCtrl,KeyF5:2 --press 260:X=32768,Y=28672,MouseLeftButton:1 \
+		--press 360:X=10240,Y=11796,MouseLeftButton:1 --press 420:X=58573,Y=58982,MouseLeftButton:1 \
+		--savedata-out "$work/t3ps-out" > "$work/t3ps.txt" 2> /dev/null
+	if [ -s "$work/t3ps-out/goldenbanana.001" ]; then
+		zip_savedata "$work/t3ps-out" "$work/t3ps-save.zip" goldenbanana.001
+		mkwork_savedata t3mlm "$zip" "$work/t3ps-save.zip"
+		both t3mlm t3mlm 700 "${menu_t3_load[@]}" --press 500:KeyL:1 --press 510:KeyO:1 --press 520:KeyO:1 --press 530:KeyK:1 --press 540:KeyEnter:1
+		same_tail_differs glk:tads3:menu-load-state "$work/t3mlm.n.txt" "$work/t3mlm.w.txt" "$work/t3ml.n.txt" \
+			"TADS 3 menu load restores a progressed game: native = sandbox, and its screen differs from loading the fresh save"
+	else
+		fail "glk:tads3:menu-load-state: the progressed menu save was not created"
+	fi
+
+	mkwork t3ms2 "$zip"
+	both t3ms2 t3ms2 1000 "${menu_t3_save[@]}" "${menu_t3_load_same[@]}" --press 800:KeyL:1 --press 810:KeyO:1 --press 820:KeyO:1 --press 830:KeyK:1 --press 840:KeyEnter:1
+	"$native" "$work/t3ms2" --frames 1000 "${menu_t3_save[@]}" --press 800:KeyL:1 --press 810:KeyO:1 --press 820:KeyO:1 --press 830:KeyK:1 --press 840:KeyEnter:1 > "$work/t3ms2-ref.txt" 2> /dev/null
+	same_and_differs glk:tads3:menu-save-load "$work/t3ms2.n.txt" "$work/t3ms2.w.txt" "$work/t3ms2-ref.txt" \
+		"TADS 3 menu save then load in one run, then look: native = sandbox, and loading changes the screen a plain look would show"
+
+	# In-game save and restore through the TADS 3 file chooser.
+	mkwork t3is "$zip"
+	t3_save=(--press 100:KeyS:1 --press 110:KeyA:1 --press 120:KeyV:1 --press 130:KeyE:1 --press 140:KeyEnter:1 --press 280:X=10240,Y=11796,MouseLeftButton:1 --press 340:X=58573,Y=58982,MouseLeftButton:1)
+	both_save t3is t3is 500 "${t3_save[@]}"
+	same glk:tads3:save "$work/t3is.n.txt" "$work/t3is.w.txt" "TADS 3 in-game save: native = sandbox and the same saved state size"
+	if [ -s "$work/t3is.n/goldenbanana.001" ] && [ -s "$work/t3is.w/goldenbanana.001" ] &&
+	   [ "$(head -c 8 "$work/t3is.n/goldenbanana.001")" = "T3-state" ] &&
+	   [ "$(head -c 8 "$work/t3is.w/goldenbanana.001")" = "T3-state" ]; then
+		pass "glk:tads3:save-file: both saved a native TADS 3 state file ($(wc -c < "$work/t3is.n/goldenbanana.001") bytes)"
+	else
+		fail "glk:tads3:save-file: the native TADS 3 save file is missing or malformed"
+	fi
+	zip_savedata "$work/t3is.n" "$work/t3is-save.zip" goldenbanana.001
+	mkwork_savedata t3ir "$zip" "$work/t3is-save.zip"
+	t3_restore=(--press 100:KeyR:1 --press 110:KeyE:1 --press 120:KeyS:1 --press 130:KeyT:1 --press 140:KeyO:1 --press 150:KeyR:1 --press 160:KeyE:1 --press 170:KeyEnter:1 --press 300:X=10240,Y=11796,MouseLeftButton:1 --press 360:X=58573,Y=58982,MouseLeftButton:1 --press 500:KeyL:1 --press 510:KeyO:1 --press 520:KeyO:1 --press 530:KeyK:1 --press 540:KeyEnter:1)
+	both t3ir t3ir 700 "${t3_restore[@]}"
+	same_and_differs glk:tads3:restore "$work/t3ir.n.txt" "$work/t3ir.w.txt" "$work/t3-ref.txt" \
+		"TADS 3 in-game restore through the file chooser, then look: native = sandbox, and the restored run differs from a fresh look"
+else
+	skip "glk:tads3:save: no banana.zip in the game folder"
+fi
+
+if zip="$(game_zip ditchday.zip)"; then
+	mkwork t2ms "$zip"
+	both_save t2ms t2ms 650 "${tads2_menu_save[@]}"
+	same glk:tads2:menu-save "$work/t2ms.n.txt" "$work/t2ms.w.txt" "TADS 2 menu save: native = sandbox and the same saved state size"
+	if [ -s "$work/t2ms.n/ditchday.001" ] && [ -s "$work/t2ms.w/ditchday.001" ] &&
+	   [ "$(head -c 4 "$work/t2ms.n/ditchday.001")" = FORM ] &&
+	   [ "$(head -c 4 "$work/t2ms.w/ditchday.001")" = FORM ]; then
+		pass "glk:tads2:menu-save-file: both saved a Quetzal file with the TADS 2 state ($(wc -c < "$work/t2ms.n/ditchday.001") bytes)"
+	else
+		fail "glk:tads2:menu-save-file: the saved state file is missing or not a Quetzal save"
+	fi
+	zip_savedata "$work/t2ms.n" "$work/t2ms-save.zip" ditchday.001
+	mkwork_savedata t2ml "$zip" "$work/t2ms-save.zip"
+	both t2ml t2ml 800 "${tads2_menu_load[@]}" --press 680:KeyL:1 --press 690:KeyO:1 --press 700:KeyO:1 --press 710:KeyK:1 --press 720:KeyEnter:1
+	mkwork t2ref "$zip"
+	"$native" "$work/t2ref" --frames 800 "${tads2_start[@]:0:16}" --press 680:KeyL:1 --press 690:KeyO:1 --press 700:KeyO:1 --press 710:KeyK:1 --press 720:KeyEnter:1 > "$work/t2-ref.txt" 2> /dev/null
+	same_and_differs glk:tads2:menu-load "$work/t2ml.n.txt" "$work/t2ml.w.txt" "$work/t2-ref.txt" \
+		"TADS 2 menu load into a fresh game, then look: native = sandbox, and the restored run differs from a fresh look"
+
+	# In-game save and restore through the TADS 2 file chooser.
+	mkwork t2is "$zip"
+	t2_save=("${tads2_start[@]:0:16}" --press 300:KeyS:1 --press 310:KeyA:1 --press 320:KeyV:1 --press 330:KeyE:1 --press 340:KeyEnter:1 --press 460:X=10240,Y=11796,MouseLeftButton:1 --press 520:X=58573,Y=58982,MouseLeftButton:1)
+	both_save t2is t2is 650 "${t2_save[@]}"
+	same glk:tads2:save "$work/t2is.n.txt" "$work/t2is.w.txt" "TADS 2 in-game save: native = sandbox and the same saved state size"
+	if [ -s "$work/t2is.n/ditchday.001" ] && [ -s "$work/t2is.w/ditchday.001" ] &&
+	   [ "$(head -c 8 "$work/t2is.n/ditchday.001")" = "TADS2 sa" ] &&
+	   [ "$(head -c 8 "$work/t2is.w/ditchday.001")" = "TADS2 sa" ]; then
+		pass "glk:tads2:save-file: both saved a native TADS 2 state file ($(wc -c < "$work/t2is.n/ditchday.001") bytes)"
+	else
+		fail "glk:tads2:save-file: the native TADS 2 save file is missing or malformed"
+	fi
+	zip_savedata "$work/t2is.n" "$work/t2is-save.zip" ditchday.001
+	mkwork_savedata t2ir "$zip" "$work/t2is-save.zip"
+	t2_restore=("${tads2_start[@]:0:16}" --press 360:KeyR:1 --press 370:KeyE:1 --press 380:KeyS:1 --press 390:KeyT:1 --press 400:KeyO:1 --press 410:KeyR:1 --press 420:KeyE:1 --press 430:KeyEnter:1 --press 540:X=10240,Y=11796,MouseLeftButton:1 --press 600:X=58573,Y=58982,MouseLeftButton:1 --press 760:KeyL:1 --press 770:KeyO:1 --press 780:KeyO:1 --press 790:KeyK:1 --press 800:KeyEnter:1)
+	both t2ir t2ir 880 "${t2_restore[@]}"
+	same_and_differs glk:tads2:restore "$work/t2ir.n.txt" "$work/t2ir.w.txt" "$work/t2-ref.txt" \
+		"TADS 2 in-game restore through the file chooser, then look: native = sandbox, and the restored run differs from a fresh look"
+else
+	skip "glk:tads2:save: no ditchday.zip in the game folder"
+fi
+
+if [ -f "$root/build/native/engine-data.zip" ] && [ -f "$root/build/guest/engine-data.zip" ]; then
+	if unzip -l "$root/build/native/engine-data.zip" | grep -q ' charmap/cmaplib.t3r$' &&
+	   unzip -l "$root/build/guest/engine-data.zip" | grep -q ' charmap/cmaplib.t3r$'; then
+		pass "glk:tads3:cmaplib: charmap/cmaplib.t3r is in both engine-data archives"
+	else
+		fail "glk:tads3:cmaplib: charmap/cmaplib.t3r is missing from an engine-data archive"
+	fi
+else
+	fail "glk:tads3:cmaplib: engine-data.zip was not built"
+fi
+
+if zip="$(game_zip banana.zip)"; then
+	mkdir -p "$work/t3res"
+	python3 - "$zip" "$root/thirdparty/tads3/charmap/cmaplib.t3r" "$work/t3res/game.zip" <<'PY'
+import sys, zipfile
+src, cmap, dst = sys.argv[1:4]
+with zipfile.ZipFile(src) as z:
+    game = z.read("Banana.t3")
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("Banana.t3", game)
+    z.write(cmap, "Banana.3r0")
+PY
+	printf '{"game":["game.zip"]}' > "$work/t3res/slots"
+	printf '{}' > "$work/t3res/settings"
+	both t3res t3res 180 "${type_look[@]}"
+	same glk:tads3:resource "$work/t3res.n.txt" "$work/t3res.w.txt" "TADS 3 loads an external .3r0 resource beside the game and types 'look': native = sandbox"
+else
+	skip "glk:tads3:resource: no banana.zip in the game folder"
+fi
+
+if zip="$(game_zip blighted.zip)"; then
+	echo "== Blighted Isle (TADS 3)"
+	mkwork blighted "$zip"
+	both blighted blighted 300 "${type_look[@]}"
+	same glk:tads3:blighted "$work/blighted.n.txt" "$work/blighted.w.txt" "Blighted Isle (TADS 3), 300 frames with 'look' typed: native = sandbox"
+	"$native" "$work/blighted" --frames 300 > "$work/blighted-idle.txt" 2> /dev/null
+	differ glk:input:tads3:blighted "$work/blighted-idle.txt" "$work/blighted.n.txt" "typing changes the Blighted Isle run"
+else
+	skip "glk:tads3:blighted: no blighted.zip in the game folder"
+fi
 
 # ---------------------------------------------------------------- Glk sub-engines
 # One freeware game per Glk sub-engine not already covered above. The

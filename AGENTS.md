@@ -17,10 +17,14 @@ this repository's `docs/GLK-FORK-PLAN.md` and `docs/PLAN.md` first.
   runtime, adds its OS hooks and fixes `osfacc`'s return convention;
   `patches/0005` fixes Quest (trim, empty token, exec), AGT's zero-length
   `fread`/`fwrite`, JACL's generic game descriptor and Scott Adams Cloak
-  detection.
+  detection; `patches/0006` adds TADS 2/3 save data and dialogs,
+  memory-backed TADS file IO, menu save/load through the game's restore
+  action, filename/extension and charset resource fixes, and the Glk
+  line-input hook.
 - `thirdparty/tads3/` - Gargoyle's TADS 2/3 runner source (GPL-2.0-or-later
   by permission of the TADS author), with `COPYING.Gargoyle`,
-  `LICENSE.TXT` and the `charmap/` data, vendored for TADS 3.
+  `LICENSE.TXT` and the `charmap/` data (`cmaplib.t3r`, the TADS 3
+  character map library courtesy of Ilya Goz), vendored for TADS 3.
   `waterbox/tads3.mk`, `tads3_bridge.cpp` and `tads3_compat.h` compile it
   and bridge it to ScummVM; keep its licence files with it.
 - `waterbox/scummvm.mk` - configures ScummVM with
@@ -43,10 +47,10 @@ this repository's `docs/GLK-FORK-PLAN.md` and `docs/PLAN.md` first.
   `build/package/gruevm.chimeraCore`.
 - `tests/fetch-interactive-fiction.sh` downloads the test games into a
   folder: Advent (Z-code), Glulxercise (Glulx), Ditch Day Drifter (TADS 2),
-  The Quest of the Golden Banana (TADS 3), one freeware game for every
-  other Glk sub-engine, and Cloak of Darkness ports for ADRIFT, Alan 3,
-  Hugo, JACL, Quest, Scott Adams and Z-code. Each source carries its
-  licence record and SHA-1.
+  The Quest of the Golden Banana and Blighted Isle (TADS 3), one freeware
+  game for every other Glk sub-engine, and Cloak of Darkness ports for
+  ADRIFT, Alan 3, Hugo, JACL, Quest, Scott Adams and Z-code. Each source
+  carries its licence record and SHA-1.
 - `tests/` - `run-gate.sh` (native vs sandbox, savestates, turbo, time,
   refusals, texts), `run-frontend.sh` (Chimera headless / window),
   `check-release.sh` (package checks), `check-names.py`,

@@ -5,9 +5,11 @@ distinct core/package identity from upstream ScummVM. This replaces the
 earlier all-engine fork plan. Milestone 1 (Glk-only build, package identity,
 release gating, trimmed backend/deps/settings, Glk gate), milestone 2
 (TADS 2 repair, TADS 3 runtime, four-game gate), milestone 3 (all 16 Glk
-sub-engines with free games and Cloak of Darkness walkthroughs) and
+sub-engines with free games and Cloak of Darkness walkthroughs),
 milestone 4 (line editing, Shift/CapsLock punctuation, mouse selection and
-wheel, and graphical picture/font coverage) are complete and tested.
+wheel, and graphical picture/font coverage) and milestone 5 (TADS 2/3
+saves and dialogs, the TADS 3 character map and external resources, and
+the larger TADS 3 story Blighted Isle) are complete and tested.
 
 ## Goal
 

@@ -103,6 +103,13 @@ jobs:
           for t in glk:zcode glk:input:zcode glk:rerecord glk:session glk:turbo glk:time glk:clock \
                    glk:glulx glk:input:glulx glk:warning \
                    glk:tads2 glk:input:tads2 glk:tads3 glk:input:tads3 \
+                   glk:tads2:menu-save glk:tads2:menu-save-file glk:tads2:menu-load \
+                   glk:tads2:save glk:tads2:save-file glk:tads2:restore \
+                   glk:tads3:menu-save glk:tads3:menu-save-file glk:tads3:menu-load \
+                   glk:tads3:menu-save-load glk:tads3:menu-load-state \
+                   glk:tads3:save glk:tads3:save-file \
+                   glk:tads3:restore glk:tads3:cmaplib glk:tads3:resource \
+                   glk:tads3:blighted glk:input:tads3:blighted \
                    glk:advsys glk:input:advsys glk:adrift glk:input:adrift \
                    glk:agt glk:input:agt glk:alan2 glk:input:alan2 \
                    glk:alan3 glk:input:alan3 glk:archetype glk:input:archetype \
