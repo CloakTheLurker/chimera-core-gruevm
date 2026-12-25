@@ -64,8 +64,11 @@ produces `core.wbx`. `build-package.sh` makes the single release package,
   Glk sub-engine with typed input, native vs sandbox, savestates
   (`--rerecord`, `--session-at`), turbo, stall/clock start, refusals, and
   texts/names. It also plays the Cloak of Darkness ports through their
-  winning walkthroughs. Without `-g` the game tests say SKIP. Set
-  `CHIMERA_ROOT` for the text-keys check.
+  winning walkthroughs, checks line editing (Backspace/Delete/arrows),
+  Shift punctuation, CapsLock, mouse click-drag selection and wheel
+  scrolling, and checks that the graphical Comprehend story (Transylvania)
+  draws coloured picture and bright text/font pixels. Without `-g` the
+  game tests say SKIP. Set `CHIMERA_ROOT` for the text-keys check.
 - `tests/run-frontend.sh --chimera-root <chimera> -g <games> [--package <file>]`:
   the package through `chimera-run` and through Chimera's window
   (headless); compares the last picture with the native reference, runs

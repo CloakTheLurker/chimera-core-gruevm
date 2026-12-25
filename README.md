@@ -10,7 +10,7 @@ It produces `gruevm.chimeraCore` for Chimera's `cores` folder.
 GrueVM has its own core name and system id (`GrueVM`) so it can coexist with
 the general ScummVM core.
 
-## Status (2026-12-24, third milestone)
+## Status (2026-12-25, fourth milestone)
 
 - Based on ToolAssisted-run/chimera-core-scummvm at `854eb283` and ScummVM
   at `a60993f5` (2026-11-03).
@@ -21,9 +21,13 @@ the general ScummVM core.
 - All 16 Glk sub-engines are exercised in native and sandboxed builds:
   Z-code, Glulx, TADS 2, TADS 3, ADRIFT, AdvSys, AGT, Alan 2, Alan 3,
   Archetype, Comprehend, Hugo, JACL, Level 9, Magnetic Scrolls, Quest and
-  Scott Adams. The Glk gate passes 60 checks, including savestates, turbo,
-  virtual time, clock start, every freeware game and Cloak of Darkness
-  winning walkthroughs for the seven engines that have a port.
+  Scott Adams. The Glk gate passes 67 checks, including savestates, turbo,
+  virtual time, clock start, every freeware game, Cloak of Darkness winning
+  walkthroughs for the seven engines that have a port, and input/graphics
+  coverage: line editing with Backspace, Delete and Left/Right arrows,
+  Shift punctuation, CapsLock, mouse click-drag selection and wheel
+  scrolling, plus a graphical Glk story (Transylvania) checking coloured
+  pictures, image windows and text/font pixels.
 - TADS 2 is repaired by `patches/0003-tads2-runtime-setup.patch` (the
   runtime's built-in function table and vocabulary setup, ported from
   Gargoyle) and runs Ditch Day Drifter. TADS 3 is a real runtime: the

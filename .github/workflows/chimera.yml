@@ -117,6 +117,9 @@ jobs:
                    glk:cloak:quest glk:cloak:input:quest \
                    glk:cloak:scott glk:cloak:input:scott \
                    glk:cloak:zcode glk:cloak:input:zcode \
+                   glk:input:edit glk:input:mouse glk:input:wheel \
+                   glk:input:punctuation glk:input:punctuation:shift glk:input:capslock \
+                   glk:graphics \
                    refusal:no-game refusal:not-zip refusal:unknown refusal:method \
                    texts:keys texts:names; do
             grep -q "^PASS $t:" gate.out || { echo "$t did not pass"; exit 1; }

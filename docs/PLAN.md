@@ -788,3 +788,22 @@ What the first milestone changed in the working tree:
   longer walkthrough input schedules. Verified locally that every Cloak
   walkthrough reaches its win message; the JACL port also prints an
   `unknown command "endgame"` line from its 2.4.8 library but completes.
+
+
+## GrueVM milestone 4: input and graphics coverage (2026-12-25)
+
+- `waterbox/run-gate.sh` adds input coverage on the fetched Advent and
+  Glulxercise stories: line editing with Backspace, Delete and Left/Right
+  arrows (xlookq edited to look, same final screen as typing look directly),
+  Shift+Slash punctuation (`?` matching `help` in Glulxercise, while `/`
+  differs), CapsLock typing uppercase like Shift, and mouse click-drag
+  selection (a visible redraw, different from moving without the button).
+  Mouse wheel scrolling is also compared with the idle view.
+- Graphics coverage uses the already-fetched Comprehend story Transylvania:
+  a 640x400 screenshot must be identical in native and sandbox and pass
+  `tests/picture-coverage.py` (at least 32 colours, 20,000 coloured
+  picture pixels and 1,000 bright text/font pixels; measured 68 colours,
+  46,760 coloured and 6,449 bright pixels). This exercises Comprehend's
+  CGA picture decoding, image window, fonts and text buffer together.
+- Gate: 67 passed, 0 failed, 0 skipped (60 previous plus edit, mouse,
+  wheel, punctuation, punctuation-vs-slash, CapsLock and graphics).

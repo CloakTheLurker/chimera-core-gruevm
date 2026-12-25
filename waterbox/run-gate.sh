@@ -72,6 +72,28 @@ differ() { # differ <test> <a.txt> <b.txt> <what>
 		fail "$1: $4 (the runs are the same, or one did not run)"
 	fi
 }
+same_after() { # same_after <test> <run.n> <run.w> <reference.n> <what>
+	digests "$2" > "$2.d"
+	digests "$3" > "$3.d"
+	local ra rb
+	ra="$(value "$2" tailVideoHash)"
+	rb="$(value "$4" tailVideoHash)"
+	if grep -q '^frames=' "$2.d" && cmp -s "$2.d" "$3.d" && [ -n "$ra" ] && [ "$ra" = "$rb" ]; then
+		pass "$1: $5"
+	else
+		fail "$1: $5 (native/sandbox differ or the final screen is not the reference's)"
+	fi
+}
+same_and_differs() { # same_and_differs <test> <run.n> <run.w> <other.n> <what>
+	digests "$2" > "$2.d"
+	digests "$3" > "$3.d"
+	digests "$4" > "$4.d"
+	if grep -q '^frames=' "$2.d" && cmp -s "$2.d" "$3.d" && ! cmp -s "$4.d" "$2.d"; then
+		pass "$1: $5"
+	else
+		fail "$1: $5 (native/sandbox differ, or the click did not change the run)"
+	fi
+}
 value() { grep -E "^$2=" "$1" | head -1 | sed "s/^$2=//"; }
 mkwork() { # mkwork <dir> <game zip>
 	mkdir -p "$work/$1"
@@ -242,6 +264,134 @@ cloak_run jacl jacl.zip "Cloak of Darkness (JACL)" 90 2 25 500 west "take off cl
 cloak_run quest quest.zip "Cloak of Darkness (Quest)" 90 2 25 450 west "put cloak on hook" east south "read message"
 cloak_run scott scott.zip "Cloak of Darkness (Scott Adams)" 90 2 25 450 west "drop cloak" east south "read message"
 cloak_run zcode zcode-cloak.zip "Cloak of Darkness (Z-code)" 90 2 25 450 west "remove cloak" "put cloak on hook" east south "read message"
+
+# ---------------------------------------------------------------- Input and graphics
+echo "== Input and graphics"
+
+if zip="$(game_zip advent.zip)"; then
+	mkwork input-z "$zip"
+
+	# Line editing: type xlookq, Backspace, five Left arrows, Delete,
+	# four Right arrows and Enter -> the line reads "look". The screen
+	# after input must be the same as typing "look" directly, and native
+	# and sandbox must agree.
+	"$native" "$work/input-z" --frames 180 "${type_look[@]}" > "$work/edit-ref.txt" 2> /dev/null
+	edit=()
+	f=30
+	for k in KeyX KeyL KeyO KeyO KeyK KeyQ; do
+		edit+=(--press "$f:$k:1")
+		f=$((f + 2))
+	done
+	edit+=(--press "$f:KeyBackspace:1")
+	f=$((f + 2))
+	for i in 1 2 3 4 5; do
+		edit+=(--press "$f:KeyLeft:1")
+		f=$((f + 2))
+	done
+	edit+=(--press "$f:KeyDelete:1")
+	f=$((f + 2))
+	for i in 1 2 3 4; do
+		edit+=(--press "$f:KeyRight:1")
+		f=$((f + 2))
+	done
+	edit+=(--press "$f:KeyEnter:1")
+	both edit input-z 180 "${edit[@]}"
+	same_after glk:input:edit "$work/edit.n.txt" "$work/edit.w.txt" "$work/edit-ref.txt" \
+		"Backspace, Delete and Left/Right arrows edit the line to 'look': native = sandbox, same screen"
+
+	# Mouse clicks: dragging with the left button selects text and
+	# redraws the window; moving the pointer without the button does not.
+	mouse_move=(--press 30:X=8000,Y=8000:20 --press 35:X=32000,Y=16000:1)
+	mouse_drag=(--press 30:MouseLeftButton,X=8000,Y=8000:20 --press 35:X=32000,Y=16000:1)
+	"$native" "$work/input-z" --frames 180 "${mouse_move[@]}" > "$work/mouse-move.txt" 2> /dev/null
+	both mouse input-z 180 "${mouse_drag[@]}"
+	same_and_differs glk:input:mouse "$work/mouse.n.txt" "$work/mouse.w.txt" "$work/mouse-move.txt" \
+		"left-button click and drag selects text (a visible redraw): native = sandbox"
+
+	# Mouse wheel scrolls the text buffer when it has scrollback.
+	mouse_wheel=(--press 30:MouseWheelUp:1 --press 50:MouseWheelDown:1)
+	"$native" "$work/input-z" --frames 180 "${mouse_wheel[@]}" > "$work/wheel.txt" 2> /dev/null
+	differ glk:input:wheel "$work/edit-ref.txt" "$work/wheel.txt" "the mouse wheel changes the text view"
+else
+	skip "glk:input:edit: no advent.zip in the game folder"
+fi
+
+if zip="$(game_zip glulxercise.zip)"; then
+	mkwork input-g "$zip"
+
+	# Shift: "?" is the Glulxercise help alias, typed with Shift+Slash.
+	# A following help scrolls the echoed input line off the screen, so
+	# the final screen matches two "help" commands, while "/" does not.
+	punct_help=(--press 30:KeyH:1 --press 32:KeyE:1 --press 34:KeyL:1 --press 36:KeyP:1 --press 38:KeyEnter:1)
+	f=60
+	for w in h e l p; do
+		punct_help+=(--press "$f:Key${w^^}:1")
+		f=$((f + 2))
+	done
+	punct_help+=(--press "$f:KeyEnter:1")
+	"$native" "$work/input-g" --frames 180 "${punct_help[@]}" > "$work/punct-ref.txt" 2> /dev/null
+	punct_shift=(--press 30:KeyLeftShift,KeySlash:1 --press 32:KeyEnter:1)
+	f=60
+	for w in h e l p; do
+		punct_shift+=(--press "$f:Key${w^^}:1")
+		f=$((f + 2))
+	done
+	punct_shift+=(--press "$f:KeyEnter:1")
+	both punct input-g 180 "${punct_shift[@]}"
+	same_after glk:input:punctuation "$work/punct.n.txt" "$work/punct.w.txt" "$work/punct-ref.txt" \
+		"Shift+Slash types '?' (Glulxercise's help alias): native = sandbox, same screen"
+	punct_slash=(--press 30:KeySlash:1 --press 32:KeyEnter:1)
+	f=60
+	for w in h e l p; do
+		punct_slash+=(--press "$f:Key${w^^}:1")
+		f=$((f + 2))
+	done
+	punct_slash+=(--press "$f:KeyEnter:1")
+	"$native" "$work/input-g" --frames 180 "${punct_slash[@]}" > "$work/punct-slash.txt" 2> /dev/null
+	differ glk:input:punctuation:shift "$work/punct-ref.txt" "$work/punct-slash.txt" \
+		"Shift+Slash is different from unshifted Slash"
+
+	# CapsLock: CapsLock then help types uppercase HELP, matching Shift+HELP.
+	shift_upper=()
+	f=30
+	for w in KeyH KeyE KeyL KeyP; do
+		shift_upper+=(--press "$f:KeyLeftShift,$w:1")
+		f=$((f + 2))
+	done
+	shift_upper+=(--press "$f:KeyEnter:1")
+	"$native" "$work/input-g" --frames 180 "${shift_upper[@]}" > "$work/caps-ref.txt" 2> /dev/null
+	caps=(--press 20:KeyCapsLock:1)
+	f=30
+	for w in h e l p; do
+		caps+=(--press "$f:Key${w^^}:1")
+		f=$((f + 2))
+	done
+	caps+=(--press "$f:KeyEnter:1")
+	both caps input-g 180 "${caps[@]}"
+	same_after glk:input:capslock "$work/caps.n.txt" "$work/caps.w.txt" "$work/caps-ref.txt" \
+		"CapsLock types uppercase like Shift: native = sandbox, same screen"
+else
+	skip "glk:input:punctuation: no glulxercise.zip in the game folder"
+fi
+
+if zip="$(game_zip comprehend.zip)"; then
+	mkwork graphics "$zip"
+	"$native" "$work/graphics" --frames 180 "${type_look[@]}" --screenshot "179:$work/graphics.n.tga" > "$work/graphics.n.txt" 2> /dev/null
+	"$wbx" "$core" "$work/graphics" --frames 180 "${type_look[@]}" --screenshot "179:$work/graphics.w.tga" > "$work/graphics.w.txt" 2> /dev/null
+	digests "$work/graphics.n.txt" > "$work/graphics.n.d"
+	digests "$work/graphics.w.txt" > "$work/graphics.w.d"
+	if ! cmp -s "$work/graphics.n.d" "$work/graphics.w.d"; then
+		fail "glk:graphics: native and sandbox digests differ"
+	elif ! python3 "$root/tests/compare-pictures.py" "$work/graphics.n.tga" "$work/graphics.w.tga" > "$work/graphics-pic.txt" 2>&1; then
+		fail "glk:graphics: $(cat "$work/graphics-pic.txt")"
+	elif ! pic="$(python3 "$root/tests/picture-coverage.py" "$work/graphics.n.tga" 32 20000 1000 2>&1)"; then
+		fail "glk:graphics: $pic"
+	else
+		pass "glk:graphics: Transylvania's pictures and text are drawn, native = sandbox ($pic)"
+	fi
+else
+	skip "glk:graphics: no comprehend.zip in the game folder"
+fi
 
 # ---------------------------------------------------------------- refusals
 echo "== refusals"
